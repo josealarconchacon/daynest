@@ -38,6 +38,9 @@ supabase/functions/.env
 .claude/settings.local.json
 
 # ── Markdown files (kept local, not committed) ──
+# Product blueprint (local reference only; listed explicitly so it stays
+# ignored even if the *.md rule below is ever relaxed)
+DAYNEST_BLUEPRINT.md
 *.md
 *.MD
 *.mdx
