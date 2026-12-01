@@ -1,0 +1,84 @@
+# ─────────────────────────────────────────────
+# Daynest .gitignore
+# ─────────────────────────────────────────────
+
+# ── Secrets & environment files ──────────────
+# Never commit real keys. Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+*.local
+.envrc
+.secrets
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+*-service-account*.json
+service-account*.json
+credentials.json
+gcloud*.json
+
+# Supabase local state (contains local DB/creds/temp project refs)
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.*
+supabase/functions/.env
+
+# Vercel (project link + pulled env vars)
+.vercel/
+
+# Claude Code local settings (may hold personal permissions/tokens)
+.claude/settings.local.json
+
+# ── Markdown files (kept local, not committed) ──
+*.md
+*.MD
+*.mdx
+# To publish a README later, uncomment the next line:
+# !README.md
+
+# ── Dependencies ─────────────────────────────
+node_modules/
+.pnpm-store/
+.yarn/
+
+# ── Build output ─────────────────────────────
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+.vite/
+
+# ── Tests & coverage ─────────────────────────
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+e2e/.auth/
+storageState*.json
+
+# ── Logs ─────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── OS / editor ──────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo

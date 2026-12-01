@@ -1,0 +1,3 @@
+-- Intentionally empty.
+-- §11 rule 2: never create predefined categories, sample tasks or example content.
+-- Test fixtures live only in supabase/tests and e2e/.
