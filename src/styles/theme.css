@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* §4.1 Design tokens — no new colors without adding a token here. */
+/* Design tokens — no new colors without adding a token here. */
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'Inter Variable', sans-serif;
@@ -57,7 +57,7 @@
   --shadow-menu: 0 12px 32px rgb(0 0 0 / 0.12);
   --shadow-modal: 0 24px 60px rgb(0 0 0 / 0.2);
 
-  /* §4.5 breakpoints: <640 mobile · 640–1023 tablet · 1024–1439 desktop · ≥1440 xl */
+  /* breakpoints: <640 mobile · 640–1023 tablet · 1024–1439 desktop · ≥1440 xl */
   --breakpoint-md: 640px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1440px;
@@ -85,13 +85,13 @@
   h1, h2, h3 {
     @apply font-display;
   }
-  /* §3.2 mobile: 16px inputs prevent iOS Safari zoom */
+  /* mobile: 16px inputs prevent iOS Safari zoom */
   @media (max-width: 639px) {
     input, textarea, select { font-size: 16px; }
   }
 }
 
-/* §4.3: all motion disabled under reduced motion */
+/* all motion disabled under reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
