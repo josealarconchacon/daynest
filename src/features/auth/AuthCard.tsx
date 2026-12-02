@@ -32,17 +32,5 @@ export function AuthCard({
   );
 }
 
-export function FormError({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <p
-      role="alert"
-      className="rounded-sm border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger"
-    >
-      {message}
-    </p>
-  );
-}
-
 export const textLink =
   'font-medium text-accent hover:text-accent-hover rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';

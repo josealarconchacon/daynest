@@ -14,6 +14,9 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { EmptyViewPage } from '@/features/views/EmptyViewPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { LandingPage } from '@/features/landing/LandingPage';
+import { CategoryDialogsProvider } from '@/features/categories/CategoryDialogsProvider';
+import { ManageCategoriesPage } from '@/features/categories/ManageCategoriesPage';
+import { CategoryPage } from '@/features/categories/CategoryPage';
 
 export const router = createBrowserRouter([
   {
@@ -43,7 +46,9 @@ export const router = createBrowserRouter([
             path: '/w/:workspaceId',
             element: (
               <WorkspaceProvider>
-                <AppLayout />
+                <CategoryDialogsProvider>
+                  <AppLayout />
+                </CategoryDialogsProvider>
               </WorkspaceProvider>
             ),
             children: [
@@ -53,7 +58,8 @@ export const router = createBrowserRouter([
               { path: 'overdue', element: <EmptyViewPage view="overdue" /> },
               { path: 'completed', element: <EmptyViewPage view="completed" /> },
               { path: 'all', element: <EmptyViewPage view="all" /> },
-              { path: 'categories', element: <EmptyViewPage view="categories" /> },
+              { path: 'categories', element: <ManageCategoriesPage /> },
+              { path: 'c/:categoryId', element: <CategoryPage /> },
               { path: 'calendar', element: <EmptyViewPage view="calendar" /> },
               { path: 'activity', element: <EmptyViewPage view="activity" /> },
               { path: 'settings', element: <SettingsPage /> },

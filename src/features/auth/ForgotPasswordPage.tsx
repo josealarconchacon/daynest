@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button, Input } from '@/components';
+import { Button, FormError, Input } from '@/components';
 import { getSupabase } from '@/lib/supabase';
 import { authErrorMessage } from '@/lib/errors';
-import { AuthCard, FormError, textLink } from './AuthCard';
+import { AuthCard, textLink } from './AuthCard';
 import { forgotPasswordSchema, validate } from './schema';
 
 /** Forgot password: always shows the same confirmation, so it never reveals if an email has an account. */

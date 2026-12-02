@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Activity,
   ListTodo,
-  Sparkles,
   Sun,
   PartyPopper,
 } from 'lucide-react';
@@ -48,12 +47,6 @@ const views = {
     icon: <ListTodo className="size-6" />,
     emptyTitle: 'No tasks yet',
     emptyBody: 'Add your first task. Only a title is required.',
-  },
-  categories: {
-    title: 'Manage categories',
-    icon: <Sparkles className="size-6" />,
-    emptyTitle: 'Start organizing your day',
-    emptyBody: 'Create your first category to organize your everyday tasks.',
   },
   calendar: {
     title: 'Calendar',
