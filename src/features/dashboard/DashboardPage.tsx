@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { EmptyState } from '@/components';
+import { ListTodo, Plus, Sparkles } from 'lucide-react';
+import { Button, EmptyState, Skeleton } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
+import { useCategoryDialogs } from '@/features/categories/categoryDialogsContext';
+import { useCategories } from '@/features/categories/useCategories';
 import { greeting, longDate } from './greeting';
 
 /**
@@ -13,6 +15,8 @@ export function DashboardPage() {
   const { profile } = useAuth();
   const { workspace } = useWorkspace();
   const [now] = useState(() => new Date());
+  const { openCreate } = useCategoryDialogs();
+  const categories = useCategories(workspace.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -22,11 +26,27 @@ export function DashboardPage() {
         </h1>
         <p className="mt-1 text-text-2">{longDate(now)}</p>
       </header>
-      <EmptyState
-        icon={<Sparkles className="size-6" />}
-        title="Start organizing your day"
-        body="Create your first category to organize your everyday tasks."
-      />
+      {categories.isPending ? (
+        <Skeleton rows={2} />
+      ) : categories.data?.length ? (
+        // Categories exist but tasks arrive in Phase 3, so there are none yet.
+        <EmptyState
+          icon={<ListTodo className="size-6" />}
+          title="No tasks yet"
+          body="Add your first task. Only a title is required."
+        />
+      ) : (
+        <EmptyState
+          icon={<Sparkles className="size-6" />}
+          title="Start organizing your day"
+          body="Create your first category to organize your everyday tasks."
+          action={
+            <Button icon={<Plus className="size-4" />} onClick={openCreate}>
+              Create Category
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 }

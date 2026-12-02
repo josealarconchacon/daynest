@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useMyWorkspaces } from '@/features/workspace/useMyWorkspaces';
+import { CategoryDots, CategoryNav } from '@/features/categories/CategoryNav';
 import { cn } from '@/lib/cn';
 import { sidebarNav } from './navItems';
 
@@ -82,16 +83,11 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
           ))}
         </ul>
 
-        {!collapsed && (
+        {collapsed ? (
+          <CategoryDots />
+        ) : (
           <>
-            <section className="mt-6" aria-labelledby="sidebar-categories">
-              <h2 id="sidebar-categories" className={sectionLabel}>
-                Categories
-              </h2>
-              <p className="mt-2 px-2.5 text-[13px] text-muted">
-                No categories yet. Create one to start organizing.
-              </p>
-            </section>
+            <CategoryNav />
 
             <section className="mt-6" aria-labelledby="sidebar-shared">
               <h2 id="sidebar-shared" className={sectionLabel}>
