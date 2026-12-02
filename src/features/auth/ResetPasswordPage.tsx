@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Button, Input } from '@/components';
+import { Button, FormError, Input } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { getSupabase } from '@/lib/supabase';
 import { authErrorMessage } from '@/lib/errors';
-import { AuthCard, FormError, textLink } from './AuthCard';
+import { AuthCard, textLink } from './AuthCard';
 import { resetPasswordSchema, validate } from './schema';
 
 /**

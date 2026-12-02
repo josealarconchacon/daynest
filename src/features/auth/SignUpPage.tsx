@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Button, Input } from '@/components';
+import { Button, FormError, Input } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { authErrorMessage } from '@/lib/errors';
-import { AuthCard, FormError, textLink } from './AuthCard';
+import { AuthCard, textLink } from './AuthCard';
 import { signUpSchema, validate, type FieldErrors } from './schema';
 
 type Values = { displayName: string; email: string; password: string };
 
-/** §8.3.1 Sign up. On success the DB trigger has already created the empty workspace. */
+/**  Sign up. On success the DB trigger has already created the empty workspace. */
 export function SignUpPage() {
   const { signUp } = useAuth();
   const navigate = useNavigate();
@@ -35,7 +35,7 @@ export function SignUpPage() {
     try {
       const { needsConfirmation } = await signUp(result.data);
       if (needsConfirmation) {
-        // D11: email confirmation is turned on before public launch.
+        // email confirmation is turned on before public launch.
         setConfirmEmailFor(result.data.email);
         return;
       }

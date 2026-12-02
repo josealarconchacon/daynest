@@ -1,5 +1,7 @@
 export { Button } from './Button';
 export { Input } from './Input';
+export { Textarea } from './Textarea';
+export { FormError } from './FormError';
 export { Modal } from './Modal';
 export { Sheet } from './Sheet';
 export { EmptyState } from './EmptyState';

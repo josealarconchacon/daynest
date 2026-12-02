@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, Input } from '@/components';
+import { Button, FormError, Input } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { authErrorMessage } from '@/lib/errors';
-import { AuthCard, FormError, textLink } from './AuthCard';
+import { AuthCard, textLink } from './AuthCard';
 import { safeNextPath } from './safeNextPath';
 import { signInSchema, validate, type FieldErrors } from './schema';
 
 type Values = { email: string; password: string };
 
-/** §8.3.2 Sign in. Returns to `?next=` after success. */
+/** Sign in. Returns to `?next=` after success. */
 export function SignInPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
