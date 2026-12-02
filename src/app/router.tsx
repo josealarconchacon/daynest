@@ -1,19 +1,74 @@
-import { createBrowserRouter } from 'react-router';
-import { PublicLayout } from './layouts/PublicLayout';
-import { FoundationPage } from './FoundationPage';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router';
+import { AuthProvider } from './providers/AuthProvider';
+import { WorkspaceProvider } from './providers/WorkspaceProvider';
+import { AppLayout } from './layouts/AppLayout';
 import { NotFoundPage } from './NotFoundPage';
+import { PublicLayout } from './layouts/PublicLayout';
+import { RedirectIfSignedIn, RequireAuth } from '@/features/auth/guards';
+import { SignUpPage } from '@/features/auth/SignUpPage';
+import { SignInPage } from '@/features/auth/SignInPage';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
+import { AppRedirect } from '@/features/session/AppRedirect';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { EmptyViewPage } from '@/features/views/EmptyViewPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
+import { LandingPage } from '@/features/landing/LandingPage';
 
-/**
- * Phase 0 routes. Later phases add (§3.1):
- * /signup /signin /forgot-password /reset-password /app /w/:workspaceId/* /join/:token /revoked
- */
 export const router = createBrowserRouter([
   {
-    element: <PublicLayout />,
+    // AuthProvider sits inside the router so guards and pages can navigate.
+    element: (
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
+    ),
     children: [
-      { path: '/', element: <FoundationPage /> },
-      { path: '/404', element: <NotFoundPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: <RedirectIfSignedIn />,
+        children: [
+          { path: '/', element: <LandingPage /> },
+          { path: '/signup', element: <SignUpPage /> },
+          { path: '/signin', element: <SignInPage /> },
+          { path: '/forgot-password', element: <ForgotPasswordPage /> },
+        ],
+      },
+      // Needs the recovery session from the emailed link, so it is not behind RedirectIfSignedIn.
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: '/app', element: <AppRedirect /> },
+          {
+            path: '/w/:workspaceId',
+            element: (
+              <WorkspaceProvider>
+                <AppLayout />
+              </WorkspaceProvider>
+            ),
+            children: [
+              { index: true, element: <DashboardPage /> },
+              { path: 'today', element: <EmptyViewPage view="today" /> },
+              { path: 'upcoming', element: <EmptyViewPage view="upcoming" /> },
+              { path: 'overdue', element: <EmptyViewPage view="overdue" /> },
+              { path: 'completed', element: <EmptyViewPage view="completed" /> },
+              { path: 'all', element: <EmptyViewPage view="all" /> },
+              { path: 'categories', element: <EmptyViewPage view="categories" /> },
+              { path: 'calendar', element: <EmptyViewPage view="calendar" /> },
+              { path: 'activity', element: <EmptyViewPage view="activity" /> },
+              { path: 'settings', element: <SettingsPage /> },
+              { path: '*', element: <Navigate to="/404" replace /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: '/404', element: <NotFoundPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ]);

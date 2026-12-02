@@ -13,7 +13,7 @@ function subscribe(cb: () => void) {
   return () => window.removeEventListener('resize', cb);
 }
 
-/** §7.3: 'mobile' | 'tablet' | 'desktop' at 640 / 1024 px. */
+/** 'mobile' | 'tablet' | 'desktop' at 640 / 1024 px. */
 export function useBreakpoint(): Breakpoint {
   return useSyncExternalStore(
     subscribe,
