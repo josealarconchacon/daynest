@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, FormError, Input, Textarea } from '@/components';
 import { categoryErrorMessage, duplicateCategoryMessage } from '@/lib/errors';
 import { CategoryBadge } from './CategoryBadge';
@@ -14,13 +14,15 @@ import type { Category } from './useCategories';
 type FieldErrors = Partial<Record<'name' | 'description', string>>;
 
 /**
- * The create-category form owns its field state; the parent decides what saving
- * means through `onSubmit` and closes the dialog when it resolves. On failure the form stays
- * open with everything the user typed.
+ * The category form (create and edit) owns its field state; the parent decides what saving
+ * means through `onSubmit` and closes the dialog when it's done. If the parent keeps the
+ * dialog open (failure or conflict), the form stays filled with everything the user typed.
  */
 export function CategoryForm({
   initial,
   categories,
+  exceptId,
+  notice,
   submitLabel,
   onSubmit,
   onCancel,
@@ -28,6 +30,10 @@ export function CategoryForm({
   initial: CategoryFormValues;
   /** Existing categories, for the instant duplicate-name check. */
   categories: readonly Category[];
+  /** When editing: the category itself, so keeping its own name isn't a "duplicate". */
+  exceptId?: string;
+  /** A message from the parent shown above the fields, e.g. an edit conflict. */
+  notice?: ReactNode;
   submitLabel: string;
   onSubmit: (input: CategoryInput) => Promise<void>;
   onCancel: () => void;
@@ -53,7 +59,7 @@ export function CategoryForm({
     }
     // Instant check against the categories we already have; the database index is the
     // real guarantee (e.g. two people creating "Home" at the same moment).
-    if (findDuplicateName(parsed.data.name, categories)) {
+    if (findDuplicateName(parsed.data.name, categories, exceptId)) {
       setErrors({ name: duplicateCategoryMessage(parsed.data.name) });
       return;
     }
@@ -66,6 +72,8 @@ export function CategoryForm({
       const message = categoryErrorMessage(err, parsed.data.name);
       if (message === duplicateCategoryMessage(parsed.data.name)) setErrors({ name: message });
       else setFormError(message);
+    } finally {
+      // On success the dialog usually closes (unmounting the form); if it stays open, re-enable it.
       setSaving(false);
     }
   }
@@ -81,6 +89,14 @@ export function CategoryForm({
         </span>
       </div>
 
+      {notice ? (
+        <div
+          role="status"
+          className="rounded-sm border border-warning-border bg-warning-bg px-3 py-2.5 text-sm text-warning-ink"
+        >
+          {notice}
+        </div>
+      ) : null}
       <FormError message={formError} />
 
       <Input
