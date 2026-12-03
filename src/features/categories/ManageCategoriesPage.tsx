@@ -1,18 +1,18 @@
 import { Link } from 'react-router';
-import { Plus, Sparkles } from 'lucide-react';
-import { Button, EmptyState, LoadError, Skeleton } from '@/components';
+import { Pencil, Plus, Sparkles } from 'lucide-react';
+import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { CategoryBadge } from './CategoryBadge';
 import { useCategoryDialogs } from './categoryDialogsContext';
 import { useCategories } from './useCategories';
 
 /**
- * Manage categories. 2a lists categories and creates new ones;
- * edit (2b), delete (2c) and reorder (2d) controls are added to each row next.
+ * Manage categories: list, create and edit. Delete (2c) and reorder (2d) controls are added
+ * to each row next.
  */
 export function ManageCategoriesPage() {
   const { workspace } = useWorkspace();
-  const { openCreate } = useCategoryDialogs();
+  const { openCreate, openEdit } = useCategoryDialogs();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
 
   const createButton = (
@@ -44,10 +44,10 @@ export function ManageCategoriesPage() {
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
           {categories.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="flex items-center gap-1 pr-2">
               <Link
                 to={`/w/${workspace.id}/c/${c.id}`}
-                className="flex min-h-14 items-center gap-3 px-4 py-3 outline-none hover:bg-hover focus-visible:bg-hover"
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 outline-none hover:bg-hover focus-visible:bg-hover"
               >
                 <CategoryBadge color={c.color} icon={c.icon} />
                 <span className="min-w-0 flex-1">
@@ -57,6 +57,9 @@ export function ManageCategoriesPage() {
                   ) : null}
                 </span>
               </Link>
+              <IconButton aria-label={`Edit ${c.name}`} onClick={() => openEdit(c.id)}>
+                <Pencil aria-hidden className="size-4" />
+              </IconButton>
             </li>
           ))}
         </ul>

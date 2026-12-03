@@ -1,19 +1,16 @@
 import { Navigate, useParams } from 'react-router';
-import { ListTodo } from 'lucide-react';
-import { EmptyState, LoadError, Skeleton } from '@/components';
+import { ListTodo, Pencil } from 'lucide-react';
+import { Button, EmptyState, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { CategoryBadge } from './CategoryBadge';
+import { useCategoryDialogs } from './categoryDialogsContext';
 import { useCategories } from './useCategories';
 
-/**
- * Category tasks (`/w/:id/c/:categoryId`). will implement later in Phase 3; until then a category
- * always has none, so this shows its §3.4 empty state. An unknown or deleted category sends the
- * user to Manage categories (§8.3.9).
- */
 export function CategoryPage() {
   const { categoryId } = useParams();
   const { workspace } = useWorkspace();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
+  const { openEdit } = useCategoryDialogs();
 
   if (isPending) return <Skeleton rows={3} />;
   if (isError) {
@@ -27,12 +24,20 @@ export function CategoryPage() {
     <div className="flex flex-col gap-6">
       <header className="flex items-start gap-3">
         <CategoryBadge color={category.color} icon={category.icon} size="lg" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[28px] leading-[1.2] font-semibold break-words lg:text-[30px]">
             {category.name}
           </h1>
           {category.description ? <p className="mt-1 text-text-2">{category.description}</p> : null}
         </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Pencil className="size-4" />}
+          onClick={() => openEdit(category.id)}
+        >
+          Edit
+        </Button>
       </header>
       <EmptyState
         icon={<ListTodo className="size-6" />}

@@ -30,3 +30,13 @@ export function findDuplicateName<T extends { id: string; name: string }>(
   const wanted = normalizeCategoryName(name);
   return categories.find((c) => c.id !== exceptId && normalizeCategoryName(c.name) === wanted);
 }
+
+/** True when saving `next` over `current` would change nothing (so no request is needed). */
+export function isSameCategory(current: CategoryInput, next: CategoryInput): boolean {
+  return (
+    current.name === next.name &&
+    current.description === next.description &&
+    current.color === next.color &&
+    current.icon === next.icon
+  );
+}

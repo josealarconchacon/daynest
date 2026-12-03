@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Tables } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
-import { nextPosition, sortCategories } from './order';
+import { mergeCategory, removeCategory } from './cache';
+import { nextPosition } from './order';
 import type { CategoryInput } from './schema';
 
 export type Category = Tables<'categories'>;
@@ -56,8 +57,71 @@ export function useCreateCategory(workspaceId: string) {
       return data;
     },
     onSuccess: (row) => {
+      queryClient.setQueryData<Category[]>(key, (old = []) => mergeCategory(old, row));
+    },
+  });
+}
+
+/**
+ * Thrown when a save didn't apply because the category changed or vanished since it was loaded.
+ * `latest` is the current saved row, or null when the category was deleted (or access was lost).
+ */
+export class CategoryConflictError extends Error {
+  readonly latest: Category | null;
+  constructor(latest: Category | null) {
+    super(latest ? 'category_changed' : 'category_deleted');
+    this.name = 'CategoryConflictError';
+    this.latest = latest;
+  }
+}
+
+export interface UpdateCategoryVars {
+  id: string;
+  /** The version the user started editing from. */
+  baseVersion: number;
+  input: CategoryInput;
+}
+
+export function useUpdateCategory(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const key = categoriesKey(workspaceId);
+
+  return useMutation({
+    mutationFn: async ({ id, baseVersion, input }: UpdateCategoryVars): Promise<Category> => {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from('categories')
+        .update({
+          name: input.name,
+          description: input.description,
+          color: input.color,
+          icon: input.icon,
+        })
+        .eq('id', id)
+        .eq('version', baseVersion)
+        .select()
+        .maybeSingle();
+      if (error) throw error;
+      if (data) return data;
+
+      // No row updated: find out whether it changed or was deleted.
+      const { data: latest, error: readError } = await supabase
+        .from('categories')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (readError) throw readError;
+      throw new CategoryConflictError(latest);
+    },
+    onSuccess: (row) => {
+      queryClient.setQueryData<Category[]>(key, (old = []) => mergeCategory(old, row));
+    },
+    onError: (error, { id }) => {
+      // Bring the cache up to date with what the server has now.
+      if (!(error instanceof CategoryConflictError)) return;
+      const { latest } = error;
       queryClient.setQueryData<Category[]>(key, (old = []) =>
-        sortCategories([...old.filter((c) => c.id !== row.id), row]),
+        latest ? mergeCategory(old, latest) : removeCategory(old, id),
       );
     },
   });
