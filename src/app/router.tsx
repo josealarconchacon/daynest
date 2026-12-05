@@ -12,6 +12,7 @@ import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { AppRedirect } from '@/features/session/AppRedirect';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { EmptyViewPage } from '@/features/views/EmptyViewPage';
+import { TaskViewPage } from '@/features/views/TaskViewPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { CategoryDialogsProvider } from '@/features/categories/CategoryDialogsProvider';
@@ -53,11 +54,11 @@ export const router = createBrowserRouter([
             ),
             children: [
               { index: true, element: <DashboardPage /> },
-              { path: 'today', element: <EmptyViewPage view="today" /> },
-              { path: 'upcoming', element: <EmptyViewPage view="upcoming" /> },
-              { path: 'overdue', element: <EmptyViewPage view="overdue" /> },
-              { path: 'completed', element: <EmptyViewPage view="completed" /> },
-              { path: 'all', element: <EmptyViewPage view="all" /> },
+              { path: 'today', element: <TaskViewPage view="today" /> },
+              { path: 'upcoming', element: <TaskViewPage view="upcoming" /> },
+              { path: 'overdue', element: <TaskViewPage view="overdue" /> },
+              { path: 'completed', element: <TaskViewPage view="completed" /> },
+              { path: 'all', element: <TaskViewPage view="all" /> },
               { path: 'categories', element: <ManageCategoriesPage /> },
               { path: 'c/:categoryId', element: <CategoryPage /> },
               { path: 'calendar', element: <EmptyViewPage view="calendar" /> },
