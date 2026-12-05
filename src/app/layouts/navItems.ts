@@ -1,6 +1,4 @@
 import {
-  Activity,
-  CalendarDays,
   CalendarClock,
   CircleAlert,
   CircleCheck,
@@ -18,6 +16,8 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
+// Calendar and Activity come back here when they are built (routes already exist).
+
 /** Desktop sidebar order */
 export const sidebarNav: NavItem[] = [
   { label: 'Dashboard', to: '', icon: LayoutDashboard },
@@ -26,12 +26,10 @@ export const sidebarNav: NavItem[] = [
   { label: 'Overdue', to: 'overdue', icon: CircleAlert },
   { label: 'Completed', to: 'completed', icon: CircleCheck },
   { label: 'All tasks', to: 'all', icon: ListTodo },
-  { label: 'Calendar', to: 'calendar', icon: CalendarDays },
   { label: 'Manage categories', to: 'categories', icon: Tags },
-  { label: 'Activity', to: 'activity', icon: Activity },
 ];
 
-/** Mobile bottom tabs, Home, Tasks, Categories, Activity. */
+/** Mobile bottom tabs: Home, Tasks, Categories. */
 export const mobileTabs: (NavItem & { matches: string[] })[] = [
   { label: 'Home', to: '', icon: LayoutDashboard, matches: ['', 'calendar', 'settings'] },
   {
@@ -41,5 +39,4 @@ export const mobileTabs: (NavItem & { matches: string[] })[] = [
     matches: ['today', 'upcoming', 'overdue', 'completed', 'all'],
   },
   { label: 'Categories', to: 'categories', icon: Tags, matches: ['categories', 'c'] },
-  { label: 'Activity', to: 'activity', icon: Activity, matches: ['activity'] },
 ];
