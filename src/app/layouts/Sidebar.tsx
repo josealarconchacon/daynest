@@ -5,6 +5,7 @@ import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useMyWorkspaces } from '@/features/workspace/useMyWorkspaces';
 import { CategoryDots, CategoryNav } from '@/features/categories/CategoryNav';
+import { NewTaskButton } from '@/features/tasks/NewTaskButton';
 import { cn } from '@/lib/cn';
 import { sidebarNav } from './navItems';
 
@@ -63,6 +64,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
             )}
           </button>
         ) : null}
+      </div>
+
+      <div className={cn('pb-3', collapsed ? 'flex justify-center' : 'px-3')}>
+        <NewTaskButton iconOnly={collapsed} className={collapsed ? undefined : 'w-full'} />
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
