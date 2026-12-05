@@ -3,13 +3,13 @@ import type { Tables } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
 
 export type Task = Tables<'tasks'>;
+const MAX_TASKS = 2000;
 
 /** One cache entry per workspace; every view filters it with the selectors. */
 export const tasksKey = (workspaceId: string) => ['tasks', workspaceId] as const;
 
 /**
- * All tasks of a workspace. Views, search and counts all work on this one list (D20).
- * RLS only returns them to members.
+ * All tasks of a workspace. Views, search and counts all work on this one list
  */
 export function useTasks(workspaceId: string) {
   return useQuery({
@@ -20,8 +20,7 @@ export function useTasks(workspaceId: string) {
         .select('*')
         .eq('workspace_id', workspaceId)
         .order('created_at')
-        // REVIEW: give 2000 a named constant (e.g. MAX_TASKS) so it isn't a magic number.
-        .limit(2000);
+        .limit(MAX_TASKS);
       if (error) throw error;
       return data;
     },
