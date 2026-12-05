@@ -13,15 +13,16 @@ import {
 } from '@/features/tasks/selectors';
 import { TaskList } from '@/features/tasks/TaskList';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
+import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { addDaysIso, todayLocal, type IsoDate } from '@/lib/dates';
 
 interface ViewConfig {
   title: string;
   select: (tasks: readonly Task[], today: IsoDate) => Task[];
-  /** Empty-state copy from §3.4. `canAdd` shows an "Add task" action. */
+  /** Empty-state `canAdd` shows an "Add task" action. */
   empty: { icon: ReactNode; title: string; body: string; canAdd: boolean };
-  /** Defaults for a task created from this view (§8.3.3). */
+  /** Defaults for a task created from this view */
   defaults: (today: IsoDate) => { dueDate?: string };
 }
 
@@ -85,11 +86,12 @@ const VIEWS = {
 
 export type TaskView = keyof typeof VIEWS;
 
-/** Today, Upcoming, Overdue, Completed and All tasks (§3.5): one page, five configs. */
+/** Today, Upcoming, Overdue, Completed and All tasks: one page, five configs. */
 export function TaskViewPage({ view }: { view: TaskView }) {
   const config: ViewConfig = VIEWS[view];
   const { workspace } = useWorkspace();
   const tasks = useTasks(workspace.id);
+  const toggleTask = useToggleTask(workspace.id);
   const { data: categories = [] } = useCategories(workspace.id);
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
@@ -111,6 +113,10 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         loading={tasks.isPending}
         error={tasks.isError}
         onRetry={() => void tasks.refetch()}
+        onToggle={(task) => {
+          // One save at a time: a second tap would be based on an outdated version.
+          if (!toggleTask.isPending) toggleTask.mutate(task);
+        }}
         empty={
           <EmptyState
             icon={config.empty.icon}
