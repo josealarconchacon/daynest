@@ -16,14 +16,20 @@ import { useCreateTask } from './useTaskMutations';
  */
 export function NewTaskButton({
   defaults,
+  label = 'New task',
   iconOnly = false,
+  fab = false,
   className,
 }: {
   defaults?: { dueDate?: string; categoryId?: string };
+  label?: string;
   /** Collapsed sidebar: just the + icon. */
   iconOnly?: boolean;
+  /** Mobile: round floating + button above the tab bar (§3.2). */
+  fab?: boolean;
   className?: string;
 }) {
+  const showText = !iconOnly && !fab;
   const { workspace } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const createTask = useCreateTask(workspace.id);
@@ -35,11 +41,16 @@ export function NewTaskButton({
         type="button"
         icon={<Plus className="size-4" />}
         onClick={() => setOpen(true)}
-        aria-label={iconOnly ? 'New task' : undefined}
-        title={iconOnly ? 'New task' : undefined}
-        className={cn(iconOnly && 'size-10 px-0', className)}
+        aria-label={showText ? undefined : label}
+        title={showText ? undefined : label}
+        className={cn(
+          iconOnly && 'size-10 px-0',
+          fab &&
+            'fixed right-4 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 size-[58px] rounded-full px-0 shadow-modal [&_svg]:size-6',
+          className,
+        )}
       >
-        {iconOnly ? null : 'New task'}
+        {showText ? label : null}
       </Button>
 
       <ResponsiveDialog open={open} onOpenChange={setOpen} title="New task" maxWidth={540}>
