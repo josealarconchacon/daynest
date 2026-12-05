@@ -66,6 +66,7 @@ function setup(path = '/w/ws1/c/c1') {
 
 beforeEach(() => {
   toggle.mutate.mockReset();
+  toggle.isPending = false;
 
   tasks = [
     task('Laundry', 'c1'),
