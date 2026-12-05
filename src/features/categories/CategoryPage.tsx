@@ -1,6 +1,6 @@
 import { Navigate, useParams } from 'react-router';
-import { ListTodo, Pencil } from 'lucide-react';
-import { Button, EmptyState, LoadError, Skeleton } from '@/components';
+import { ListTodo, Pencil, Trash2 } from 'lucide-react';
+import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { CategoryBadge } from './CategoryBadge';
 import { useCategoryDialogs } from './categoryDialogsContext';
@@ -10,7 +10,7 @@ export function CategoryPage() {
   const { categoryId } = useParams();
   const { workspace } = useWorkspace();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
-  const { openEdit } = useCategoryDialogs();
+  const { openEdit, openDelete } = useCategoryDialogs();
 
   if (isPending) return <Skeleton rows={3} />;
   if (isError) {
@@ -38,6 +38,13 @@ export function CategoryPage() {
         >
           Edit
         </Button>
+        <IconButton
+          aria-label="Delete category"
+          onClick={() => openDelete(category.id)}
+          className="-my-1.5 hover:bg-danger-soft hover:text-danger lg:my-0"
+        >
+          <Trash2 aria-hidden className="size-4" />
+        </IconButton>
       </header>
       <EmptyState
         icon={<ListTodo className="size-6" />}
