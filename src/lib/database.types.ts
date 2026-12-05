@@ -8,7 +8,6 @@ export type Json =
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
@@ -365,6 +364,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_category: {
+        Args: { p_category_id: string; p_mode: string }
+        Returns: number
+      }
       is_workspace_member: { Args: { ws: string }; Returns: boolean }
       is_workspace_owner: { Args: { ws: string }; Returns: boolean }
       member_display_name: {
