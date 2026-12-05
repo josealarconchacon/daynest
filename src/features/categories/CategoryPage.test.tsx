@@ -1,0 +1,88 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceContext } from '@/app/providers/workspaceContext';
+import type { Task } from '@/features/tasks/useTasks';
+import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
+import { CategoryDialogsContext } from './categoryDialogsContext';
+import { CategoryPage } from './CategoryPage';
+
+let tasks: Partial<Task>[] = [];
+
+vi.mock('./useCategories', () => ({
+  useCategories: () => ({
+    data: [
+      { id: 'c1', name: 'Home', color: 'green', icon: null, description: '' },
+      { id: 'c2', name: 'Work', color: 'blue', icon: null, description: '' },
+    ],
+    isPending: false,
+    isError: false,
+  }),
+}));
+vi.mock('@/features/tasks/useTasks', () => ({
+  useTasks: () => ({ data: tasks, isPending: false, isError: false, refetch: vi.fn() }),
+}));
+vi.mock('@/features/tasks/useTaskMutations', () => ({ useCreateTask: () => ({}) }));
+
+const task = (title: string, categoryId: string | null): Partial<Task> => ({
+  id: title,
+  title,
+  category_id: categoryId,
+  due_date: null,
+  due_time: null,
+  priority: 'medium',
+  status: 'pending',
+  completed_at: null,
+  created_at: '2026-12-01T10:00:00Z',
+});
+
+function setup(path = '/w/ws1/c/c1') {
+  const dialogs = { openCreate: vi.fn(), openEdit: vi.fn(), openDelete: vi.fn() };
+  const router = createMemoryRouter(
+    [
+      { path: '/w/:workspaceId/c/:categoryId', element: <CategoryPage /> },
+      { path: '/w/:workspaceId/categories', element: <p>Manage categories</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
+      <CategoryDialogsContext.Provider value={dialogs}>
+        <RouterProvider router={router} />
+      </CategoryDialogsContext.Provider>
+    </WorkspaceContext.Provider>,
+  );
+}
+
+beforeEach(() => {
+  tasks = [
+    task('Laundry', 'c1'),
+    task('Dishes', 'c1'),
+    task('Report', 'c2'),
+    task('Call mom', null),
+  ];
+});
+
+describe('CategoryPage', () => {
+  it("lists only this category's tasks", () => {
+    setup();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('Laundry')).toBeInTheDocument();
+    expect(screen.queryByText('Report')).not.toBeInTheDocument();
+    expect(screen.queryByText('Call mom')).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state with Add task, pre-selecting this category', async () => {
+    tasks = [];
+    setup();
+    expect(screen.getByText('No tasks in Home')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add task' }));
+    expect(screen.getByLabelText('Category')).toHaveValue('c1');
+  });
+
+  it('sends an unknown category to Manage categories', async () => {
+    setup('/w/ws1/c/deleted');
+    expect(await screen.findByText('Manage categories')).toBeInTheDocument();
+  });
+});

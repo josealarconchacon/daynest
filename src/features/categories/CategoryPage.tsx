@@ -1,16 +1,38 @@
+import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ListTodo, Pencil, Trash2 } from 'lucide-react';
 import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
+import { NewTaskButton } from '@/features/tasks/NewTaskButton';
+import { categoryTasks } from '@/features/tasks/selectors';
+import { TaskList } from '@/features/tasks/TaskList';
+import { useTasks } from '@/features/tasks/useTasks';
+import { useBreakpoint } from '@/lib/breakpoints';
+import { todayLocal } from '@/lib/dates';
 import { CategoryBadge } from './CategoryBadge';
 import { useCategoryDialogs } from './categoryDialogsContext';
 import { useCategories } from './useCategories';
 
+/** One category's tasks (§3.5 "Category"). New tasks here are filed under it. */
 export function CategoryPage() {
   const { categoryId } = useParams();
   const { workspace } = useWorkspace();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
   const { openEdit, openDelete } = useCategoryDialogs();
+  const tasks = useTasks(workspace.id);
+  const isMobile = useBreakpoint() === 'mobile';
+  const today = todayLocal();
+
+  // Hooks run before the early returns below (React's rules of hooks).
+  const rows = useMemo(
+    () => (categoryId ? categoryTasks(tasks.data ?? [], categoryId) : []),
+    [tasks.data, categoryId],
+  );
+  // REVIEW: TaskViewPage builds the same Map. Extract a useCategoryMap(workspaceId) hook and use it in both.
+  const categoryMap = useMemo(
+    () => new Map((categories ?? []).map((c) => [c.id, c])),
+    [categories],
+  );
 
   if (isPending) return <Skeleton rows={3} />;
   if (isError) {
@@ -46,11 +68,24 @@ export function CategoryPage() {
           <Trash2 aria-hidden className="size-4" />
         </IconButton>
       </header>
-      <EmptyState
-        icon={<ListTodo className="size-6" />}
-        title={`No tasks in ${category.name}`}
-        body={`Tasks you add here are filed under ${category.name}.`}
+      <TaskList
+        tasks={rows}
+        categories={categoryMap}
+        today={today}
+        loading={tasks.isPending}
+        error={tasks.isError}
+        onRetry={() => void tasks.refetch()}
+        empty={
+          <EmptyState
+            icon={<ListTodo className="size-6" />}
+            title={`No tasks in ${category.name}`}
+            body={`Tasks you add here are filed under ${category.name}.`}
+            action={<NewTaskButton label="Add task" defaults={{ categoryId: category.id }} />}
+          />
+        }
       />
+
+      {isMobile ? <NewTaskButton fab defaults={{ categoryId: category.id }} /> : null}
     </div>
   );
 }
