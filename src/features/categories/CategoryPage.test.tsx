@@ -20,10 +20,17 @@ vi.mock('./useCategories', () => ({
     isError: false,
   }),
 }));
+
 vi.mock('@/features/tasks/useTasks', () => ({
   useTasks: () => ({ data: tasks, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/features/tasks/useTaskMutations', () => ({ useCreateTask: () => ({}) }));
+
+const toggle = { mutate: vi.fn(), isPending: false };
+
+vi.mock('@/features/tasks/useTaskMutations', () => ({
+  useCreateTask: () => ({}),
+  useToggleTask: () => toggle,
+}));
 
 const task = (title: string, categoryId: string | null): Partial<Task> => ({
   id: title,
@@ -39,6 +46,7 @@ const task = (title: string, categoryId: string | null): Partial<Task> => ({
 
 function setup(path = '/w/ws1/c/c1') {
   const dialogs = { openCreate: vi.fn(), openEdit: vi.fn(), openDelete: vi.fn() };
+
   const router = createMemoryRouter(
     [
       { path: '/w/:workspaceId/c/:categoryId', element: <CategoryPage /> },
@@ -46,6 +54,7 @@ function setup(path = '/w/ws1/c/c1') {
     ],
     { initialEntries: [path] },
   );
+
   render(
     <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
       <CategoryDialogsContext.Provider value={dialogs}>
@@ -56,6 +65,8 @@ function setup(path = '/w/ws1/c/c1') {
 }
 
 beforeEach(() => {
+  toggle.mutate.mockReset();
+
   tasks = [
     task('Laundry', 'c1'),
     task('Dishes', 'c1'),
@@ -79,6 +90,12 @@ describe('CategoryPage', () => {
     expect(screen.getByText('No tasks in Home')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add task' }));
     expect(screen.getByLabelText('Category')).toHaveValue('c1');
+  });
+
+  it('tapping the circle completes the task', async () => {
+    setup();
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Laundry' }));
+    expect(toggle.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 'Laundry' }));
   });
 
   it('sends an unknown category to Manage categories', async () => {

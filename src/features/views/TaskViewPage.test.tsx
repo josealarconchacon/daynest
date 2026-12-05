@@ -15,7 +15,12 @@ vi.mock('@/features/tasks/useTasks', () => ({
 vi.mock('@/features/categories/useCategories', () => ({
   useCategories: () => ({ data: [{ id: 'c1', name: 'Home', color: 'green', icon: null }] }),
 }));
-vi.mock('@/features/tasks/useTaskMutations', () => ({ useCreateTask: () => ({}) }));
+// Toggle spy: tests check what the page sends, not the save itself.
+const toggle = { mutate: vi.fn(), isPending: false };
+vi.mock('@/features/tasks/useTaskMutations', () => ({
+  useCreateTask: () => ({}),
+  useToggleTask: () => toggle,
+}));
 vi.mock('@/lib/breakpoints', () => ({ useBreakpoint: () => breakpoint }));
 
 // Fields the page reads; the rest don't matter here.
@@ -45,6 +50,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 11, 5, 12, 0));
   breakpoint = 'desktop';
+  toggle.mutate.mockClear();
+  toggle.isPending = false;
   tasks = [
     task('Pay rent', { due_date: '2026-12-04' }),
     task('Buy milk', { due_date: '2026-12-05' }),
@@ -103,6 +110,19 @@ describe('TaskViewPage (§3.5)', () => {
     setup('upcoming');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add task' }));
     expect(screen.getByLabelText('Due date')).toHaveValue('2026-12-06');
+  });
+
+  it('tapping the circle completes the task', async () => {
+    setup('today');
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Buy milk' }));
+    expect(toggle.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 'Buy milk' }));
+  });
+
+  it('ignores a second tap while a save is in flight', async () => {
+    toggle.isPending = true;
+    setup('today');
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Buy milk' }));
+    expect(toggle.mutate).not.toHaveBeenCalled();
   });
 
   it('shows the floating + button on mobile only', () => {

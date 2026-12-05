@@ -7,6 +7,7 @@ import { NewTaskButton } from '@/features/tasks/NewTaskButton';
 import { categoryTasks } from '@/features/tasks/selectors';
 import { TaskList } from '@/features/tasks/TaskList';
 import { useTasks } from '@/features/tasks/useTasks';
+import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { todayLocal } from '@/lib/dates';
 import { CategoryBadge } from './CategoryBadge';
@@ -20,6 +21,7 @@ export function CategoryPage() {
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
   const { openEdit, openDelete } = useCategoryDialogs();
   const tasks = useTasks(workspace.id);
+  const toggleTask = useToggleTask(workspace.id);
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
 
@@ -74,6 +76,10 @@ export function CategoryPage() {
         loading={tasks.isPending}
         error={tasks.isError}
         onRetry={() => void tasks.refetch()}
+        onToggle={(task) => {
+          // One save at a time: a second tap would be based on an outdated version.
+          if (!toggleTask.isPending) toggleTask.mutate(task);
+        }}
         empty={
           <EmptyState
             icon={<ListTodo className="size-6" />}
