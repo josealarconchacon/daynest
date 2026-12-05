@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Check } from 'lucide-react';
 import { CategoryBadge } from '@/features/categories/CategoryBadge';
 import { formatDue, type IsoDate } from '@/lib/dates';
@@ -12,10 +13,16 @@ const PRIORITY_PILL = {
 
 const pill = 'rounded-full px-2 py-0.5 text-xs font-medium';
 
-/**
- * One task (§4.4 TaskRow): check circle, title, and a meta line with due date, category,
- * priority and status. The circle and title are only interactive when handlers are passed.
- */
+function pop(el: HTMLElement | null) {
+  // jsdom and old browsers have no animate(); the pop is decoration, so skip it there.
+  if (!el || typeof el.animate !== 'function') return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }], {
+    duration: 320,
+    easing: 'ease-out',
+  });
+}
+
 export function TaskRow({
   task,
   category,
@@ -33,11 +40,19 @@ export function TaskRow({
   const overdue = !done && task.due_date !== null && task.due_date < today;
   const due = formatDue(task.due_date, task.due_time, today);
   const priority = task.priority === 'medium' ? null : PRIORITY_PILL[task.priority];
+  const circleRef = useRef<HTMLSpanElement>(null);
+
+  function toggle() {
+    // Pop only when completing, not when reopening.
+    if (!done) pop(circleRef.current);
+    onToggle?.();
+  }
 
   const circle = (
     <span
+      ref={circleRef}
       className={cn(
-        'grid size-[26px] place-items-center rounded-full border-2 transition-colors lg:size-[22px]',
+        'grid size-[26px] place-items-center rounded-full border-2 transition-colors duration-180 ease-out lg:size-[22px]',
         done ? 'border-accent bg-accent text-white' : 'border-border-strong',
       )}
     >
@@ -78,7 +93,7 @@ export function TaskRow({
           role="checkbox"
           aria-checked={done}
           aria-label={task.title}
-          onClick={onToggle}
+          onClick={toggle}
           className="-m-2.5 grid shrink-0 place-items-center rounded-full p-2.5 focus-visible:outline-2 focus-visible:outline-accent"
         >
           {circle}

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskRow } from './TaskRow';
 import type { Task } from './useTasks';
 
@@ -100,5 +100,47 @@ describe('TaskRow (§4.4)', () => {
     expect(onToggle).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: /Buy milk/ }));
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+});
+
+describe('TaskRow completion pop', () => {
+  // jsdom has no animate() or matchMedia(): stub both so we can see what the row asks for.
+  function stubMotion(reduced: boolean) {
+    const animate = vi.fn();
+    HTMLElement.prototype.animate = animate;
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced, media: query }));
+    return animate;
+  }
+  afterEach(() => {
+    // @ts-expect-error -- remove the stub; jsdom has no animate() of its own.
+    delete HTMLElement.prototype.animate;
+    vi.unstubAllGlobals();
+  });
+
+  const renderRow = (task: Task) =>
+    render(<TaskRow task={task} today={TODAY} onToggle={vi.fn()} />);
+
+  it('pops the circle when completing', async () => {
+    const animate = stubMotion(false);
+    renderRow(makeTask());
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(animate).toHaveBeenCalledOnce();
+    expect(animate.mock.calls[0]?.[1]).toMatchObject({ duration: 320 });
+  });
+
+  it('does not pop when reopening', async () => {
+    const animate = stubMotion(false);
+    renderRow(makeTask({ status: 'completed', completed_at: '2026-12-05T09:00:00Z' }));
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('does not pop under reduced motion, but still completes', async () => {
+    const animate = stubMotion(true);
+    const onToggle = vi.fn();
+    render(<TaskRow task={makeTask()} today={TODAY} onToggle={onToggle} />);
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(animate).not.toHaveBeenCalled();
+    expect(onToggle).toHaveBeenCalledOnce();
   });
 });
