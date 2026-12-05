@@ -28,7 +28,6 @@ export function CategoryPage() {
     () => (categoryId ? categoryTasks(tasks.data ?? [], categoryId) : []),
     [tasks.data, categoryId],
   );
-  // REVIEW: TaskViewPage builds the same Map. Extract a useCategoryMap(workspaceId) hook and use it in both.
   const categoryMap = useMemo(
     () => new Map((categories ?? []).map((c) => [c.id, c])),
     [categories],
