@@ -31,8 +31,8 @@ export function NewTaskButton({
 
   return (
     <>
-      {/* REVIEW: add type="button" so this can never submit a form it ends up inside. */}
       <Button
+        type="button"
         icon={<Plus className="size-4" />}
         onClick={() => setOpen(true)}
         aria-label={iconOnly ? 'New task' : undefined}
