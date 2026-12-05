@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Pencil, Plus, Sparkles } from 'lucide-react';
+import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { CategoryBadge } from './CategoryBadge';
@@ -7,12 +7,11 @@ import { useCategoryDialogs } from './categoryDialogsContext';
 import { useCategories } from './useCategories';
 
 /**
- * Manage categories: list, create and edit. Delete (2c) and reorder (2d) controls are added
- * to each row next.
+ * Manage categories: list, create, edit and delete.
  */
 export function ManageCategoriesPage() {
   const { workspace } = useWorkspace();
-  const { openCreate, openEdit } = useCategoryDialogs();
+  const { openCreate, openEdit, openDelete } = useCategoryDialogs();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
 
   const createButton = (
@@ -59,6 +58,13 @@ export function ManageCategoriesPage() {
               </Link>
               <IconButton aria-label={`Edit ${c.name}`} onClick={() => openEdit(c.id)}>
                 <Pencil aria-hidden className="size-4" />
+              </IconButton>
+              <IconButton
+                aria-label={`Delete ${c.name}`}
+                onClick={() => openDelete(c.id)}
+                className="hover:bg-danger-soft hover:text-danger"
+              >
+                <Trash2 aria-hidden className="size-4" />
               </IconButton>
             </li>
           ))}

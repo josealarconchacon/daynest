@@ -1,12 +1,9 @@
 import { createContext, useContext } from 'react';
 
-/**
- * Lets any screen (sidebar +, dashboard card, Manage categories) open the category dialogs,
- * which are rendered once by <CategoryDialogsProvider>. 2c adds openDelete.
- */
 export interface CategoryDialogsValue {
   openCreate(): void;
   openEdit(categoryId: string): void;
+  openDelete(categoryId: string): void;
 }
 
 export const CategoryDialogsContext = createContext<CategoryDialogsValue | null>(null);

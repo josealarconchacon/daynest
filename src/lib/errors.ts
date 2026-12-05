@@ -1,5 +1,3 @@
-/** Maps Supabase / Postgres errors to the plain user messages*/
-
 export const GENERIC_ERROR = 'Something went wrong. Please try again.';
 export const OFFLINE_ERROR = "You're offline. That change wasn't saved.";
 
@@ -55,12 +53,13 @@ export function duplicateCategoryMessage(name: string): string {
   return `There is already a category called "${name.trim()}" in this workspace.`;
 }
 
-/** Messages for category writes (§8.2). `name` is what the user typed. */
+/** Messages for category writes. `name` is what the user typed. */
 export function categoryErrorMessage(error: unknown, name: string): string {
   if (isNetworkError(error)) return OFFLINE_ERROR;
   const { code } = asErrorLike(error);
   if (code === '23505') return duplicateCategoryMessage(name);
   if (code === '23514') return "That value isn't allowed.";
   if (code === '42501') return 'You no longer have access to this workspace.';
+  if (code === 'P0002') return 'This category was already deleted.';
   return GENERIC_ERROR;
 }

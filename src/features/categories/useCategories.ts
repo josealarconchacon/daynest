@@ -3,6 +3,7 @@ import type { Tables } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
 import { mergeCategory, removeCategory } from './cache';
 import { nextPosition } from './order';
+import type { DeleteMode } from './deleteCopy';
 import type { CategoryInput } from './schema';
 
 export type Category = Tables<'categories'>;
@@ -29,8 +30,7 @@ export function useCategories(workspaceId: string) {
 
 /**
  * Creates a category and adds the saved row to the cache.
- * Not optimistic: the dialog waits for the server and only closes once the category exists,
- * so a duplicate name (caught by the unique index) can be shown on the form.
+ * the dialog waits for the server and only closes once the category exists,
  */
 export function useCreateCategory(workspaceId: string) {
   const queryClient = useQueryClient();
@@ -42,7 +42,7 @@ export function useCreateCategory(workspaceId: string) {
       const { data, error } = await getSupabase()
         .from('categories')
         .insert({
-          // Client-generated id: later the realtime echo of this insert dedupes by id (§8.1).
+          // Client-generated id:
           id: crypto.randomUUID(),
           workspace_id: workspaceId,
           name: input.name,
@@ -62,10 +62,6 @@ export function useCreateCategory(workspaceId: string) {
   });
 }
 
-/**
- * Thrown when a save didn't apply because the category changed or vanished since it was loaded.
- * `latest` is the current saved row, or null when the category was deleted (or access was lost).
- */
 export class CategoryConflictError extends Error {
   readonly latest: Category | null;
   constructor(latest: Category | null) {
@@ -123,6 +119,49 @@ export function useUpdateCategory(workspaceId: string) {
       queryClient.setQueryData<Category[]>(key, (old = []) =>
         latest ? mergeCategory(old, latest) : removeCategory(old, id),
       );
+    },
+  });
+}
+
+/**
+ * How many tasks a category has, for the delete dialog. A count-only query (`head: true`
+ * returns no rows).
+ */
+export function useCategoryTaskCount(categoryId: string) {
+  return useQuery({
+    queryKey: ['categories', 'taskCount', categoryId] as const,
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await getSupabase()
+        .from('tasks')
+        .select('id', { count: 'exact', head: true })
+        .eq('category_id', categoryId);
+      if (error) throw error;
+      return count ?? 0;
+    },
+    // Always ask fresh when the dialog opens: someone may have added tasks.
+    staleTime: 0,
+  });
+}
+
+/**
+ * Deletes a category through the `delete_category`: the category and its tasks
+ * change in one transaction, or not at all. Resolves to the number of tasks moved or deleted.
+ */
+export function useDeleteCategory(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const key = categoriesKey(workspaceId);
+
+  return useMutation({
+    mutationFn: async ({ id, mode }: { id: string; mode: DeleteMode }): Promise<number> => {
+      const { data, error } = await getSupabase().rpc('delete_category', {
+        p_category_id: id,
+        p_mode: mode,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_count, { id }) => {
+      queryClient.setQueryData<Category[]>(key, (old = []) => removeCategory(old, id));
     },
   });
 }
