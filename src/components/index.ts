@@ -2,6 +2,7 @@ export { Button } from './Button';
 export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { Textarea } from './Textarea';
+export { Select } from './Select';
 export { FormError } from './FormError';
 export { Modal } from './Modal';
 export { Sheet } from './Sheet';
