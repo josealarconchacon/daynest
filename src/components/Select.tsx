@@ -21,10 +21,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         {label}
       </label>
       <div className="relative">
-        {}
         <select
           ref={ref}
           id={selectId}
+          aria-invalid={!!error}
           aria-describedby={error ? `${selectId}-error` : undefined}
           className={cn(
             'h-12 w-full appearance-none rounded-sm border bg-surface pr-9 pl-3 text-base text-text outline-none md:h-10 md:text-sm',
