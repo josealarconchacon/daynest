@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Tables } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
 import { mergeCategory, removeCategory } from './cache';
-import { nextPosition } from './order';
+import { nextPosition, sortCategories, type PositionUpdate } from './order';
 import type { DeleteMode } from './deleteCopy';
 import type { CategoryInput } from './schema';
 
@@ -162,6 +162,56 @@ export function useDeleteCategory(workspaceId: string) {
     },
     onSuccess: (_count, { id }) => {
       queryClient.setQueryData<Category[]>(key, (old = []) => removeCategory(old, id));
+    },
+  });
+}
+
+export function useReorderCategories(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const key = categoriesKey(workspaceId);
+
+  return useMutation({
+    mutationFn: async (updates: PositionUpdate[]): Promise<Category[]> => {
+      const supabase = getSupabase();
+      const results = await Promise.all(
+        updates.map(({ id, position, baseVersion }) =>
+          supabase
+            .from('categories')
+            .update({ position })
+            .eq('id', id)
+            .eq('version', baseVersion)
+            .select()
+            .maybeSingle(),
+        ),
+      );
+      const failed = results.find((r) => r.error);
+      if (failed?.error) throw failed.error;
+      const rows = results.flatMap((r) => (r.data ? [r.data] : []));
+      if (rows.length < updates.length) throw new CategoryConflictError(null);
+      return rows;
+    },
+    onMutate: async (updates) => {
+      // Stop in-flight refetches from overwriting the optimistic order.
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Category[]>(key);
+      queryClient.setQueryData<Category[]>(key, (old = []) =>
+        sortCategories(
+          old.map((c) => {
+            const u = updates.find((x) => x.id === c.id);
+            return u ? { ...c, position: u.position } : c;
+          }),
+        ),
+      );
+      return { previous };
+    },
+    onError: (_error, _updates, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+    onSuccess: (rows) => {
+      queryClient.setQueryData<Category[]>(key, (old = []) =>
+        rows.reduce((list, row) => mergeCategory(list, row), old),
+      );
     },
   });
 }
