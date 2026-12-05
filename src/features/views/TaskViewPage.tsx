@@ -12,6 +12,7 @@ import {
   upcomingTasks,
 } from '@/features/tasks/selectors';
 import { TaskList } from '@/features/tasks/TaskList';
+import { orderAsBefore, useHeldOrder } from '@/features/tasks/useHeldOrder';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -96,7 +97,13 @@ export function TaskViewPage({ view }: { view: TaskView }) {
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
 
-  const rows = useMemo(() => config.select(tasks.data ?? [], today), [config, tasks.data, today]);
+  const { held, hold } = useHeldOrder();
+
+  // Just-toggled rows keep their place for a moment (see useHeldOrder).
+  const rows = useMemo(
+    () => orderAsBefore(tasks.data ?? [], held, (list) => config.select(list, today)),
+    [config, tasks.data, held, today],
+  );
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const defaults = config.defaults(today);
 
@@ -115,7 +122,9 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         onRetry={() => void tasks.refetch()}
         onToggle={(task) => {
           // One save at a time: a second tap would be based on an outdated version.
-          if (!toggleTask.isPending) toggleTask.mutate(task);
+          if (toggleTask.isPending) return;
+          hold(task);
+          toggleTask.mutate(task);
         }}
         empty={
           <EmptyState

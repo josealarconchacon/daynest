@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceContext } from '@/app/providers/workspaceContext';
@@ -38,11 +38,14 @@ const task = (title: string, patch: Partial<Task> = {}): Partial<Task> => ({
 });
 
 function setup(view: Parameters<typeof TaskViewPage>[0]['view']) {
-  render(
+  const page = () => (
     <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
       <TaskViewPage view={view} />
-    </WorkspaceContext.Provider>,
+    </WorkspaceContext.Provider>
   );
+  const { rerender } = render(page());
+  // Re-render after changing `tasks`, like a cache update would.
+  return { rerender: () => rerender(page()) };
 }
 
 beforeEach(() => {
@@ -123,6 +126,34 @@ describe('TaskViewPage (§3.5)', () => {
     setup('today');
     await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Buy milk' }));
     expect(toggle.mutate).not.toHaveBeenCalled();
+  });
+
+  it('a completed row keeps its place for 600 ms, then moves below open tasks', () => {
+    // Fake timers too (the hold), with the same "today".
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 5, 12, 0));
+    tasks = [
+      task('Buy milk', { due_date: '2026-12-05' }),
+      task('Call mom', { due_date: '2026-12-05' }),
+    ];
+    const titles = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+    const { rerender } = setup('today');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Buy milk' }));
+    // The optimistic update lands: Buy milk is now completed.
+    tasks = [
+      task('Buy milk', {
+        due_date: '2026-12-05',
+        status: 'completed',
+        completed_at: '2026-12-05T12:00:00Z',
+      }),
+      task('Call mom', { due_date: '2026-12-05' }),
+    ];
+    rerender();
+    expect(titles()[0]).toContain('Buy milk');
+
+    act(() => vi.advanceTimersByTime(600));
+    expect(titles()[0]).toContain('Call mom');
   });
 
   it('shows the floating + button on mobile only', () => {
