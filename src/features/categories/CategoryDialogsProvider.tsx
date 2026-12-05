@@ -3,12 +3,17 @@ import { toast } from 'sonner';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { CategoryForm } from './CategoryForm';
+import { DeleteCategoryForm } from './DeleteCategoryForm';
 import { EditCategoryForm } from './EditCategoryForm';
 import { CategoryDialogsContext, type CategoryDialogsValue } from './categoryDialogsContext';
 import { suggestColor } from './palette';
 import { useCategories, useCreateCategory } from './useCategories';
 
-type DialogState = { kind: 'create' } | { kind: 'edit'; categoryId: string } | null;
+type DialogState =
+  | { kind: 'create' }
+  | { kind: 'edit'; categoryId: string }
+  | { kind: 'delete'; categoryId: string }
+  | null;
 
 /** Renders the category dialogs once for the whole workspace and exposes openers via context. */
 export function CategoryDialogsProvider({ children }: { children: ReactNode }) {
@@ -21,6 +26,7 @@ export function CategoryDialogsProvider({ children }: { children: ReactNode }) {
     () => ({
       openCreate: () => setDialog({ kind: 'create' }),
       openEdit: (categoryId) => setDialog({ kind: 'edit', categoryId }),
+      openDelete: (categoryId) => setDialog({ kind: 'delete', categoryId }),
     }),
     [],
   );
@@ -29,6 +35,8 @@ export function CategoryDialogsProvider({ children }: { children: ReactNode }) {
   // Always edit the freshest cached row. If it disappears (e.g. deleted), the dialog closes.
   const editing =
     dialog?.kind === 'edit' ? categories.find((c) => c.id === dialog.categoryId) : undefined;
+  const deleting =
+    dialog?.kind === 'delete' ? categories.find((c) => c.id === dialog.categoryId) : undefined;
 
   return (
     <CategoryDialogsContext.Provider value={value}>
@@ -71,6 +79,21 @@ export function CategoryDialogsProvider({ children }: { children: ReactNode }) {
             workspaceId={workspace.id}
             category={editing}
             categories={categories}
+            onClose={close}
+          />
+        ) : null}
+      </ResponsiveDialog>
+      <ResponsiveDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && close()}
+        title="Delete category"
+        maxWidth={480}
+      >
+        {deleting ? (
+          <DeleteCategoryForm
+            key={deleting.id}
+            workspaceId={workspace.id}
+            category={deleting}
             onClose={close}
           />
         ) : null}
