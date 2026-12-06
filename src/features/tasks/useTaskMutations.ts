@@ -58,10 +58,6 @@ export function nextStatus(task: Pick<Task, 'status'>): Task['status'] {
   return task.status === 'completed' ? 'pending' : 'completed';
 }
 
-/**
- * Completes or reopens a task (§8.3.5). Optimistic: the cache changes at once and is restored
- * if the save fails. The save only applies if the task still has the version the user saw (§5.6).
- */
 export function useToggleTask(workspaceId: string) {
   const queryClient = useQueryClient();
   const key = tasksKey(workspaceId);
@@ -116,10 +112,6 @@ export function useToggleTask(workspaceId: string) {
   });
 }
 
-/**
- * Saves an edited task (§8.3.4). Not optimistic: the form waits for the server.
- * `task` is the version the form was opened with; the save only applies if it is still current.
- */
 export function useUpdateTask(workspaceId: string) {
   const queryClient = useQueryClient();
   const key = tasksKey(workspaceId);
@@ -156,8 +148,7 @@ export function useUpdateTask(workspaceId: string) {
 }
 
 /** Puts a server row into the cached list, unless the cache already has a newer version. */
-// REVIEW: `key` accepts any array. Type it so only a tasks key fits.
-function mergeTask(queryClient: QueryClient, key: readonly unknown[], row: Task) {
+function mergeTask(queryClient: QueryClient, key: ReturnType<typeof tasksKey>, row: Task) {
   queryClient.setQueryData<Task[]>(key, (old) =>
     old?.map((t) => (t.id === row.id && row.version >= t.version ? row : t)),
   );
