@@ -73,4 +73,25 @@ describe('TaskList (§3.4)', () => {
     await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Laundry' }));
     expect(onToggle).toHaveBeenCalledWith(task);
   });
+
+  it('marks only the rows that are not saved yet', () => {
+    const unsaved = new Map([
+      ['b', { status: 'failed' as const, retry: vi.fn(), discard: vi.fn() }],
+    ]);
+    render(
+      <TaskList
+        tasks={[makeTask({ id: 'a', title: 'First' }), makeTask({ id: 'b', title: 'Second' })]}
+        categories={categories}
+        today={TODAY}
+        empty={empty}
+        onToggle={vi.fn()}
+        unsaved={unsaved}
+      />,
+    );
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first).not.toHaveTextContent('Not saved');
+    expect(second).toHaveTextContent('Not saved');
+    // Only the saved row can be completed.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  });
 });
