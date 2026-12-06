@@ -34,15 +34,18 @@ export function TaskList({
   unsaved?: ReadonlyMap<string, Pick<UnsavedTask, 'status' | 'retry' | 'discard'>>;
 }) {
   if (loading) return <Skeleton rows={4} />;
+
   if (error) {
     return <LoadError message="We couldn't load your tasks." onRetry={() => onRetry?.()} />;
   }
+
   if (tasks.length === 0) return <>{empty}</>;
 
   return (
     <ul className="flex flex-col gap-0.5">
       {tasks.map((task) => {
         const pending = unsaved?.get(task.id);
+
         return (
           <li key={task.id}>
             <TaskRow
@@ -51,12 +54,7 @@ export function TaskList({
               today={today}
               onToggle={onToggle ? () => onToggle(task) : undefined}
               onOpen={onOpen ? () => onOpen(task) : undefined}
-              // REVIEW: this only renames retry→onRetry. Make the names match so `pending` passes straight through.
-              save={
-                pending
-                  ? { status: pending.status, onRetry: pending.retry, onDiscard: pending.discard }
-                  : undefined
-              }
+              save={pending}
             />
           </li>
         );
