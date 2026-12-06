@@ -103,6 +103,52 @@ describe('TaskRow (§4.4)', () => {
   });
 });
 
+describe('TaskRow not saved yet (D23)', () => {
+  const handlers = () => ({
+    onToggle: vi.fn(),
+    onOpen: vi.fn(),
+    onRetry: vi.fn(),
+    onDiscard: vi.fn(),
+  });
+
+  it('while saving: shows "Saving…" and is not interactive', () => {
+    const h = handlers();
+    render(
+      <TaskRow
+        task={makeTask()}
+        today={TODAY}
+        onToggle={h.onToggle}
+        onOpen={h.onOpen}
+        save={{ status: 'saving', retry: h.onRetry, discard: h.onDiscard }}
+      />,
+    );
+    expect(screen.getByText('Saving…')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('when failed: shows "Not saved" with Retry and Discard', async () => {
+    const h = handlers();
+    render(
+      <TaskRow
+        task={makeTask()}
+        today={TODAY}
+        onToggle={h.onToggle}
+        onOpen={h.onOpen}
+        save={{ status: 'failed', retry: h.onRetry, discard: h.onDiscard }}
+      />,
+    );
+    expect(screen.getByText('Not saved')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Retry saving Buy milk' }));
+    expect(h.onRetry).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Discard Buy milk' }));
+    expect(h.onDiscard).toHaveBeenCalledOnce();
+  });
+});
+
 describe('TaskRow completion pop', () => {
   // jsdom has no animate() or matchMedia(): stub both so we can see what the row asks for.
   function stubMotion(reduced: boolean) {

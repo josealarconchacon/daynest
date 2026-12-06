@@ -2,14 +2,11 @@ import type { ReactNode } from 'react';
 import { LoadError, Skeleton } from '@/components';
 import type { IsoDate } from '@/lib/dates';
 import { TaskRow } from './TaskRow';
+import type { UnsavedTask } from './useQuickAdd';
 import type { Task } from './useTasks';
 
 type CategoryInfo = { name: string; color: string; icon: string | null };
 
-/**
- * A list of task rows with its loading, error and empty states (§3.4).
- * Rows are given already filtered and sorted (see selectors.ts).
- */
 export function TaskList({
   tasks,
   categories,
@@ -20,6 +17,7 @@ export function TaskList({
   empty,
   onToggle,
   onOpen,
+  unsaved,
 }: {
   tasks: readonly Task[];
   /** Category details by id, for each row's category chip. */
@@ -32,26 +30,35 @@ export function TaskList({
   empty: ReactNode;
   onToggle?: (task: Task) => void;
   onOpen?: (task: Task) => void;
+  /** QuickAdd rows the server doesn't have yet, by task id. */
+  unsaved?: ReadonlyMap<string, Pick<UnsavedTask, 'status' | 'retry' | 'discard'>>;
 }) {
   if (loading) return <Skeleton rows={4} />;
+
   if (error) {
     return <LoadError message="We couldn't load your tasks." onRetry={() => onRetry?.()} />;
   }
+
   if (tasks.length === 0) return <>{empty}</>;
 
   return (
     <ul className="flex flex-col gap-0.5">
-      {tasks.map((task) => (
-        <li key={task.id}>
-          <TaskRow
-            task={task}
-            category={task.category_id ? categories.get(task.category_id) : undefined}
-            today={today}
-            onToggle={onToggle ? () => onToggle(task) : undefined}
-            onOpen={onOpen ? () => onOpen(task) : undefined}
-          />
-        </li>
-      ))}
+      {tasks.map((task) => {
+        const pending = unsaved?.get(task.id);
+
+        return (
+          <li key={task.id}>
+            <TaskRow
+              task={task}
+              category={task.category_id ? categories.get(task.category_id) : undefined}
+              today={today}
+              onToggle={onToggle ? () => onToggle(task) : undefined}
+              onOpen={onOpen ? () => onOpen(task) : undefined}
+              save={pending}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }

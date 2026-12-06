@@ -12,6 +12,9 @@ const PRIORITY_PILL = {
 } as const;
 
 const pill = 'rounded-full px-2 py-0.5 text-xs font-medium';
+// 44 px tall on touch screens (§3 accessibility), compact on desktop.
+const rowAction =
+  'inline-flex min-h-11 items-center rounded-sm px-2 lg:min-h-8 font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent';
 
 function pop(el: HTMLElement | null) {
   // jsdom and old browsers have no animate(); the pop is decoration, so skip it there.
@@ -27,15 +30,20 @@ export function TaskRow({
   task,
   category,
   today,
-  onToggle,
-  onOpen,
+  onToggle: toggleHandler,
+  onOpen: openHandler,
+  save,
 }: {
   task: Task;
   category?: { name: string; color: string; icon: string | null };
   today: IsoDate;
   onToggle?: () => void;
   onOpen?: () => void;
+  save?: { status: 'saving' | 'failed'; retry: () => void; discard: () => void };
 }) {
+  // A row the server doesn't have can't be completed or edited yet.
+  const onToggle = save ? undefined : toggleHandler;
+  const onOpen = save ? undefined : openHandler;
   const done = !isOpen(task);
   const overdue = !done && task.due_date !== null && task.due_date < today;
   const due = formatDue(task.due_date, task.due_time, today);
@@ -82,11 +90,19 @@ export function TaskRow({
           ) : null}
         </span>
       ) : null}
+      {save?.status === 'saving' ? (
+        <span className="mt-1 block text-[13px] text-muted">Saving…</span>
+      ) : null}
     </>
   );
 
   return (
-    <div className="flex min-h-[60px] items-center gap-3 rounded-md border border-transparent px-3 py-2 hover:border-border lg:min-h-14">
+    <div
+      className={cn(
+        'flex min-h-[60px] items-center gap-3 rounded-md border border-transparent px-3 py-2 hover:border-border lg:min-h-14',
+        save?.status === 'saving' && 'opacity-70',
+      )}
+    >
       {onToggle ? (
         <button
           type="button"
@@ -115,6 +131,28 @@ export function TaskRow({
       ) : (
         <div className="min-w-0 flex-1">{body}</div>
       )}
+
+      {save?.status === 'failed' ? (
+        <span className="flex shrink-0 items-center gap-1 text-[13px]">
+          <span className="font-medium text-danger">Not saved</span>
+          <button
+            type="button"
+            onClick={save.retry}
+            aria-label={`Retry saving ${task.title}`}
+            className={rowAction}
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={save.discard}
+            aria-label={`Discard ${task.title}`}
+            className={rowAction}
+          >
+            Discard
+          </button>
+        </span>
+      ) : null}
     </div>
   );
 }
