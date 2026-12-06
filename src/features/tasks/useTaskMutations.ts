@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
@@ -36,9 +36,20 @@ export function useCreateTask(workspaceId: string) {
 
 /** Thrown when a task changed since it was loaded (its version no longer matches). */
 export class TaskConflictError extends Error {
-  constructor() {
+  /** The task as it is now on the server, when we fetched it (edits do, toggles don't). */
+  readonly latest?: Task;
+  constructor(latest?: Task) {
     super('task_conflict');
     this.name = 'TaskConflictError';
+    this.latest = latest;
+  }
+}
+
+/** Thrown when the task being saved no longer exists. */
+export class TaskDeletedError extends Error {
+  constructor() {
+    super('task_deleted');
+    this.name = 'TaskDeletedError';
   }
 }
 
@@ -47,10 +58,6 @@ export function nextStatus(task: Pick<Task, 'status'>): Task['status'] {
   return task.status === 'completed' ? 'pending' : 'completed';
 }
 
-/**
- * Completes or reopens a task (§8.3.5). Optimistic: the cache changes at once and is restored
- * if the save fails. The save only applies if the task still has the version the user saw (§5.6).
- */
 export function useToggleTask(workspaceId: string) {
   const queryClient = useQueryClient();
   const key = tasksKey(workspaceId);
@@ -99,10 +106,50 @@ export function useToggleTask(workspaceId: string) {
     },
     onSuccess: (row) => {
       // The server row has the real completed_at and the new version.
-      queryClient.setQueryData<Task[]>(key, (old) =>
-        old?.map((t) => (t.id === row.id && row.version >= t.version ? row : t)),
-      );
+      mergeTask(queryClient, key, row);
       toast(row.status === 'completed' ? 'Done. Nice work.' : 'Task reopened');
     },
   });
+}
+
+export function useUpdateTask(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const key = tasksKey(workspaceId);
+
+  return useMutation({
+    mutationFn: async ({ task, input }: { task: Task; input: TaskInput }): Promise<Task> => {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from('tasks')
+        .update(toTaskColumns(input))
+        .eq('id', task.id)
+        .eq('version', task.version)
+        .select()
+        .maybeSingle();
+      if (error) throw error;
+      if (data) return data;
+
+      // No row updated: either someone saved first, or the task is gone. Fetch to see which.
+      const latest = await supabase.from('tasks').select().eq('id', task.id).maybeSingle();
+      if (latest.error) throw latest.error;
+      if (!latest.data) throw new TaskDeletedError();
+      throw new TaskConflictError(latest.data);
+    },
+    onSuccess: (row) => mergeTask(queryClient, key, row),
+    onError: (error, { task }) => {
+      // Bring the cache up to date with what the server told us.
+      if (error instanceof TaskConflictError && error.latest) {
+        mergeTask(queryClient, key, error.latest);
+      } else if (error instanceof TaskDeletedError) {
+        queryClient.setQueryData<Task[]>(key, (old) => old?.filter((t) => t.id !== task.id));
+      }
+    },
+  });
+}
+
+/** Puts a server row into the cached list, unless the cache already has a newer version. */
+function mergeTask(queryClient: QueryClient, key: ReturnType<typeof tasksKey>, row: Task) {
+  queryClient.setQueryData<Task[]>(key, (old) =>
+    old?.map((t) => (t.id === row.id && row.version >= t.version ? row : t)),
+  );
 }

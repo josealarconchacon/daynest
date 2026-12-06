@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { emptyTaskForm, taskFormSchema, toTaskColumns, type TaskFormValues } from './schema';
+import type { Tables } from '@/lib/database.types';
+import {
+  emptyTaskForm,
+  taskFormSchema,
+  taskToForm,
+  toTaskColumns,
+  type TaskFormValues,
+} from './schema';
 
 const form = (patch: Partial<TaskFormValues> = {}): TaskFormValues => ({
   ...emptyTaskForm(),
@@ -74,5 +81,39 @@ describe('toTaskColumns', () => {
       due_date: '2026-12-05',
       due_time: null,
     });
+  });
+});
+
+describe('taskToForm', () => {
+  const saved = {
+    title: 'Dentist',
+    description: 'Bring card',
+    category_id: 'c1',
+    priority: 'high',
+    status: 'in_progress',
+    due_date: '2026-12-06',
+    due_time: '15:30:00',
+  } as Tables<'tasks'>;
+
+  it('fills the form from a saved task, dropping the seconds from the time', () => {
+    expect(taskToForm(saved)).toEqual({
+      title: 'Dentist',
+      description: 'Bring card',
+      categoryId: 'c1',
+      priority: 'high',
+      status: 'in_progress',
+      dueDate: '2026-12-06',
+      dueTime: '15:30',
+    });
+  });
+
+  it('turns a missing date and time into empty fields', () => {
+    const form = taskToForm({ ...saved, due_date: null, due_time: null });
+    expect(form).toMatchObject({ dueDate: '', dueTime: '' });
+  });
+
+  it('round-trips: an unchanged form saves the same columns', () => {
+    const columns = toTaskColumns(taskFormSchema.parse(taskToForm(saved)));
+    expect(columns).toMatchObject({ category_id: 'c1', due_date: '2026-12-06', due_time: '15:30' });
   });
 });
