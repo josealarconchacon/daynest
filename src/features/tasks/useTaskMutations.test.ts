@@ -7,29 +7,33 @@ import { emptyTaskForm, taskFormSchema } from './schema';
 import {
   TaskConflictError,
   TaskDeletedError,
+  UNDO_MS,
   nextStatus,
+  useDeleteTask,
   useToggleTask,
   useUpdateTask,
 } from './useTaskMutations';
 import { tasksKey, type Task } from './useTasks';
 
-// Fake Supabase: every chained call returns the chain; maybeSingle() resolves to `result`.
 let result: { data: unknown; error: unknown };
 const calls: { method: string; args: unknown[] }[] = [];
 const chain: Record<string, (...args: unknown[]) => unknown> = {};
-for (const method of ['from', 'update', 'eq', 'select']) {
+for (const method of ['from', 'update', 'delete', 'insert', 'eq', 'select']) {
   chain[method] = (...args) => {
     calls.push({ method, args });
     return chain;
   };
 }
 chain.maybeSingle = () => Promise.resolve(result);
+chain.single = () => Promise.resolve(result);
+chain.then = (resolve) => (resolve as (r: typeof result) => void)(result);
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => chain }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const task = (patch: Partial<Task> = {}) =>
   ({
     id: 't1',
+    workspace_id: 'ws1',
     title: 'Buy milk',
     status: 'pending',
     completed_at: null,
@@ -154,5 +158,49 @@ describe('useUpdateTask (§8.3.4)', () => {
     const { hook, cached } = setupHook(task(), () => useUpdateTask('ws1'));
     expect(await save(hook)).toBeInstanceOf(TaskDeletedError);
     expect(cached()).toBeUndefined();
+  });
+});
+
+describe('useDeleteTask (§8.3.4)', () => {
+  // The Undo button sonner was asked to show. Sonner's type allows any ReactNode here.
+  const undoAction = () =>
+    (vi.mocked(toast).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }).action;
+
+  it('removes the task at once, then offers Undo for 5 s', async () => {
+    result = { data: null, error: null };
+    const { hook, cached } = setupHook(task(), () => useDeleteTask('ws1'));
+    await act(() => hook.current.mutateAsync(task()));
+    expect(calls).toContainEqual({ method: 'eq', args: ['id', 't1'] });
+    expect(cached()).toBeUndefined();
+    expect(toast).toHaveBeenCalledWith(
+      'Task deleted',
+      expect.objectContaining({
+        duration: UNDO_MS,
+        action: expect.objectContaining({ label: 'Undo' }),
+      }),
+    );
+  });
+
+  it('Undo puts the same task back', async () => {
+    result = { data: null, error: null };
+    const { hook, cached } = setupHook(task(), () => useDeleteTask('ws1'));
+    await act(() => hook.current.mutateAsync(task({ title: 'Buy milk' })));
+
+    result = { data: task({ version: 1 }), error: null };
+    await act(async () => undoAction().onClick());
+    await waitFor(() => expect(cached()).toMatchObject({ id: 't1', version: 1 }));
+    expect(calls).toContainEqual({
+      method: 'insert',
+      args: [expect.objectContaining({ id: 't1', workspace_id: 'ws1', title: 'Buy milk' })],
+    });
+    expect(toast).toHaveBeenCalledWith('Task restored');
+  });
+
+  it('puts the task back if the delete fails', async () => {
+    result = { data: null, error: new TypeError('Failed to fetch') };
+    const { hook, cached } = setupHook(task(), () => useDeleteTask('ws1'));
+    await act(() => hook.current.mutateAsync(task()).catch(() => {}));
+    expect(cached()).toMatchObject({ id: 't1' });
+    expect(toast.error).toHaveBeenCalledWith("You're offline. That change wasn't saved.");
   });
 });
