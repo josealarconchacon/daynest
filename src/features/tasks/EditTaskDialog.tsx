@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
-import { taskToForm } from './schema';
+import { taskToForm, type TaskInput } from './schema';
 import { TaskForm } from './TaskForm';
 import { TaskConflictError, TaskDeletedError, useUpdateTask } from './useTaskMutations';
 import type { Task } from './useTasks';
@@ -12,8 +12,7 @@ export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => v
   const { data: categories = [] } = useCategories(workspace.id);
   const updateTask = useUpdateTask(workspace.id);
 
-  // REVIEW: this type is hard to read. A named type for it already exists; use that.
-  async function save(input: Parameters<typeof updateTask.mutateAsync>[0]['input']) {
+  async function save(input: TaskInput) {
     try {
       await updateTask.mutateAsync({ task, input });
     } catch (error) {
