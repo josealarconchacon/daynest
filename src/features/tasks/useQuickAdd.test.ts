@@ -10,27 +10,44 @@ import { tasksKey, type Task } from './useTasks';
 const calls: { method: string; args: unknown[] }[] = [];
 const single = vi.fn();
 const chain: Record<string, unknown> = { single };
+
 for (const method of ['from', 'insert', 'select', 'eq']) {
   chain[method] = (...args: unknown[]) => {
     calls.push({ method, args });
     return chain;
   };
 }
+
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => chain }));
-vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+}));
 
 const saved = (patch: Partial<Task> = {}) =>
   ({ id: 'srv', title: 'Buy milk', version: 1, ...patch }) as Task;
+
 const offline = { data: null, error: new TypeError('Failed to fetch') };
 
 function setup() {
   const queryClient = new QueryClient();
   queryClient.setQueryData<Task[]>(tasksKey('ws1'), []);
+
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
+
   const { result } = renderHook(() => useQuickAdd('ws1'), { wrapper });
   const list = () => queryClient.getQueryData<Task[]>(tasksKey('ws1')) ?? [];
+
   return { result, list };
+}
+
+/** Adds a task and waits until the offline request marks it as failed. */
+async function addAndFail(result: ReturnType<typeof setup>['result']) {
+  single.mockResolvedValueOnce(offline);
+
+  act(() => result.current.add('Buy milk', '2026-12-05'));
+
+  await waitFor(() => expect(result.current.unsaved[0]?.status).toBe('failed'));
 }
 
 /** The id the hook made for the last insert. */
@@ -47,63 +64,84 @@ describe('useQuickAdd (§8.3.3, D23)', () => {
   it('shows the row as saving at once, then moves it into the task list', async () => {
     let answer!: (r: unknown) => void;
     single.mockReturnValueOnce(new Promise((r) => (answer = r)));
+
     const { result, list } = setup();
 
     act(() => result.current.add('Buy milk', '2026-12-05'));
+
     await waitFor(() => expect(result.current.unsaved).toHaveLength(1));
+
     expect(result.current.unsaved[0]).toMatchObject({
       status: 'saving',
-      task: { title: 'Buy milk', due_date: '2026-12-05', status: 'pending' },
+      task: {
+        title: 'Buy milk',
+        due_date: '2026-12-05',
+        status: 'pending',
+      },
     });
 
     answer({ data: saved({ id: insertedId() }), error: null });
+
     await waitFor(() => expect(result.current.unsaved).toHaveLength(0));
     expect(list()).toHaveLength(1);
   });
 
   it('keeps a failed row as "failed" and shows a toast', async () => {
-    single.mockResolvedValueOnce(offline);
     const { result, list } = setup();
-    act(() => result.current.add('Buy milk', '2026-12-05'));
-    await waitFor(() => expect(result.current.unsaved[0]?.status).toBe('failed'));
+
+    await addAndFail(result);
+
     expect(list()).toHaveLength(0);
     expect(toast.error).toHaveBeenCalledWith("You're offline. That change wasn't saved.");
   });
 
   it('Retry sends the same id again', async () => {
-    single.mockResolvedValueOnce(offline);
     const { result, list } = setup();
-    act(() => result.current.add('Buy milk', '2026-12-05'));
-    await waitFor(() => expect(result.current.unsaved[0]?.status).toBe('failed'));
+
+    await addAndFail(result);
+
     const firstId = insertedId();
 
-    single.mockResolvedValueOnce({ data: saved({ id: firstId }), error: null });
+    single.mockResolvedValueOnce({
+      data: saved({ id: firstId }),
+      error: null,
+    });
+
     act(() => result.current.unsaved[0]?.retry());
+
     await waitFor(() => expect(list()).toHaveLength(1));
+
     expect(insertedId()).toBe(firstId);
     expect(result.current.unsaved).toHaveLength(0);
   });
 
   it('a retry whose first try already got through loads that row instead', async () => {
-    single.mockResolvedValueOnce(offline);
     const { result, list } = setup();
-    act(() => result.current.add('Buy milk', '2026-12-05'));
-    await waitFor(() => expect(result.current.unsaved[0]?.status).toBe('failed'));
 
-    single
-      .mockResolvedValueOnce({ data: null, error: { code: '23505' } })
-      .mockResolvedValueOnce({ data: saved({ id: insertedId() }), error: null });
+    await addAndFail(result);
+
+    single.mockResolvedValueOnce({ data: null, error: { code: '23505' } }).mockResolvedValueOnce({
+      data: saved({ id: insertedId() }),
+      error: null,
+    });
+
     act(() => result.current.unsaved[0]?.retry());
+
     await waitFor(() => expect(list()).toHaveLength(1));
-    expect(calls).toContainEqual({ method: 'eq', args: ['id', insertedId()] });
+
+    expect(calls).toContainEqual({
+      method: 'eq',
+      args: ['id', insertedId()],
+    });
   });
 
   it('Discard removes the failed row', async () => {
-    single.mockResolvedValueOnce(offline);
     const { result } = setup();
-    act(() => result.current.add('Buy milk', '2026-12-05'));
-    await waitFor(() => expect(result.current.unsaved[0]?.status).toBe('failed'));
+
+    await addAndFail(result);
+
     act(() => result.current.unsaved[0]?.discard());
+
     // TanStack tells subscribers about cache changes on the next tick, hence waitFor.
     await waitFor(() => expect(result.current.unsaved).toHaveLength(0));
   });
