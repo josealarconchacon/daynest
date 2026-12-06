@@ -39,7 +39,7 @@ export function TaskRow({
   today: IsoDate;
   onToggle?: () => void;
   onOpen?: () => void;
-  save?: { status: 'saving' | 'failed'; onRetry: () => void; onDiscard: () => void };
+  save?: { status: 'saving' | 'failed'; retry: () => void; discard: () => void };
 }) {
   // A row the server doesn't have can't be completed or edited yet.
   const onToggle = save ? undefined : toggleHandler;
@@ -137,7 +137,7 @@ export function TaskRow({
           <span className="font-medium text-danger">Not saved</span>
           <button
             type="button"
-            onClick={save.onRetry}
+            onClick={save.retry}
             aria-label={`Retry saving ${task.title}`}
             className={rowAction}
           >
@@ -145,7 +145,7 @@ export function TaskRow({
           </button>
           <button
             type="button"
-            onClick={save.onDiscard}
+            onClick={save.discard}
             aria-label={`Discard ${task.title}`}
             className={rowAction}
           >

@@ -119,7 +119,7 @@ describe('TaskRow not saved yet (D23)', () => {
         today={TODAY}
         onToggle={h.onToggle}
         onOpen={h.onOpen}
-        save={{ status: 'saving', onRetry: h.onRetry, onDiscard: h.onDiscard }}
+        save={{ status: 'saving', retry: h.onRetry, discard: h.onDiscard }}
       />,
     );
     expect(screen.getByText('Saving…')).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('TaskRow not saved yet (D23)', () => {
         today={TODAY}
         onToggle={h.onToggle}
         onOpen={h.onOpen}
-        save={{ status: 'failed', onRetry: h.onRetry, onDiscard: h.onDiscard }}
+        save={{ status: 'failed', retry: h.onRetry, discard: h.onDiscard }}
       />,
     );
     expect(screen.getByText('Not saved')).toBeInTheDocument();
