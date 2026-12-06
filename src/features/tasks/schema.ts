@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Constants, type TablesInsert } from '@/lib/database.types';
+import { Constants, type Tables, type TablesInsert } from '@/lib/database.types';
 
 const { task_priority, task_status } = Constants.public.Enums;
 
@@ -46,6 +46,19 @@ export function emptyTaskForm(
     status: 'pending',
     dueDate: defaults.dueDate ?? '',
     dueTime: '',
+  };
+}
+
+/** A saved task → form values, for editing. Nulls become '' and times drop the seconds. */
+export function taskToForm(task: Tables<'tasks'>): TaskFormValues {
+  return {
+    title: task.title,
+    description: task.description,
+    categoryId: task.category_id,
+    priority: task.priority,
+    status: task.status,
+    dueDate: task.due_date ?? '',
+    dueTime: task.due_time?.slice(0, 5) ?? '',
   };
 }
 
