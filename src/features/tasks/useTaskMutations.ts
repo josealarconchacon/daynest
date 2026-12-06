@@ -105,7 +105,6 @@ export function useToggleTask(workspaceId: string) {
       );
     },
     onSuccess: (row) => {
-      // The server row has the real completed_at and the new version.
       mergeTask(queryClient, key, row);
       toast(row.status === 'completed' ? 'Done. Nice work.' : 'Task reopened');
     },
@@ -152,4 +151,67 @@ function mergeTask(queryClient: QueryClient, key: ReturnType<typeof tasksKey>, r
   queryClient.setQueryData<Task[]>(key, (old) =>
     old?.map((t) => (t.id === row.id && row.version >= t.version ? row : t)),
   );
+}
+
+/** How long the Undo button stays on the "Task deleted" toast. */
+export const UNDO_MS = 5000;
+
+export function useDeleteTask(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const key = tasksKey(workspaceId);
+
+  // Undo: insert the same id and fields. The server sets new audit fields and version 1.
+  async function restore(task: Task) {
+    try {
+      const { data, error } = await getSupabase()
+        .from('tasks')
+        .insert({ id: task.id, workspace_id: task.workspace_id, ...pickColumns(task) })
+        .select()
+        .single();
+      if (error) throw error;
+      queryClient.setQueryData<Task[]>(key, (old) =>
+        old ? [...old.filter((t) => t.id !== data.id), data] : old,
+      );
+      toast('Task restored');
+    } catch (error) {
+      toast.error(isNetworkError(error) ? OFFLINE_ERROR : "We couldn't restore that task.");
+    }
+  }
+
+  return useMutation({
+    mutationFn: async (task: Task) => {
+      // Already deleted by someone else counts as done: the task is gone either way.
+      const { error } = await getSupabase().from('tasks').delete().eq('id', task.id);
+      if (error) throw error;
+    },
+    onMutate: async (task) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Task[]>(key);
+      queryClient.setQueryData<Task[]>(key, (old) => old?.filter((t) => t.id !== task.id));
+      return { previous };
+    },
+    onError: (error, _task, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast.error(isNetworkError(error) ? OFFLINE_ERROR : GENERIC_ERROR);
+    },
+    onSuccess: (_data, task) => {
+      toast('Task deleted', {
+        duration: UNDO_MS,
+        action: { label: 'Undo', onClick: () => void restore(task) },
+      });
+    },
+  });
+}
+
+/** The editable columns of a saved task, for re-inserting it. */
+function pickColumns(task: Task) {
+  return {
+    title: task.title,
+    description: task.description,
+    category_id: task.category_id,
+    priority: task.priority,
+    status: task.status,
+    due_date: task.due_date,
+    due_time: task.due_time,
+  };
 }

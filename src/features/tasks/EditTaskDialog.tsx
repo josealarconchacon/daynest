@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
@@ -7,20 +9,21 @@ import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
 import { ConflictDialog } from './ConflictDialog';
 import { taskToForm, type TaskInput } from './schema';
 import { TaskForm } from './TaskForm';
-import { TaskConflictError, TaskDeletedError, useUpdateTask } from './useTaskMutations';
+import {
+  TaskConflictError,
+  TaskDeletedError,
+  useDeleteTask,
+  useUpdateTask,
+} from './useTaskMutations';
 import type { Task } from './useTasks';
 
-/**
- * Edit dialog for one task (§8.3.4), a bottom sheet on mobile.
- * `task` is the task as it was when the dialog opened; saving checks it is still current.
- */
 export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const { workspace } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const updateTask = useUpdateTask(workspace.id);
+  const deleteTask = useDeleteTask(workspace.id);
   const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
-  // The version the next save is checked against. "Review latest version" moves it forward.
   const [base, setBase] = useState(task);
   // Set when a save hit someone else's change: their task and what this user typed.
   const [conflict, setConflict] = useState<{ latest: Task; mine: TaskInput } | null>(null);
@@ -66,6 +69,22 @@ export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => v
           // Errors that reach TaskForm (offline, other) show inline.
           onSubmit={(input) => save(base, input)}
         />
+
+        {}
+        <div className="mt-5 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            icon={<Trash2 className="size-4" />}
+            className="text-danger hover:text-danger"
+            onClick={() => {
+              deleteTask.mutate(base);
+              onClose();
+            }}
+          >
+            Delete task
+          </Button>
+        </div>
       </ResponsiveDialog>
 
       {conflict ? (

@@ -9,11 +9,13 @@ import { TaskConflictError, TaskDeletedError } from './useTaskMutations';
 import type { Task } from './useTasks';
 
 const mutateAsync = vi.fn();
+const deleteMutate = vi.fn();
 
 // Keep the real error classes; replace only the save.
 vi.mock('./useTaskMutations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./useTaskMutations')>()),
   useUpdateTask: () => ({ mutateAsync }),
+  useDeleteTask: () => ({ mutate: deleteMutate }),
 }));
 vi.mock('@/features/categories/useCategories', () => ({
   useCategories: () => ({ data: [{ id: 'c1', name: 'Home' }] }),
@@ -51,6 +53,7 @@ async function rename(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   mutateAsync.mockReset();
+  deleteMutate.mockReset();
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -126,6 +129,13 @@ describe('EditTaskDialog (§8.3.4)', () => {
       expect(toast).toHaveBeenCalledWith('Task saved');
       expect(onClose).toHaveBeenCalledOnce();
     });
+  });
+
+  it('Delete task deletes at once and closes (no confirm step)', async () => {
+    const { onClose, user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Delete task' }));
+    expect(deleteMutate).toHaveBeenCalledWith(task);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('Cancel closes without saving', async () => {
