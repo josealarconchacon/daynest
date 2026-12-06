@@ -1,8 +1,9 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarClock, CircleCheck, ListTodo, PartyPopper, Sun } from 'lucide-react';
 import { EmptyState } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
+import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
 import {
   allTasks,
@@ -93,6 +94,7 @@ export function TaskViewPage({ view }: { view: TaskView }) {
   const { workspace } = useWorkspace();
   const tasks = useTasks(workspace.id);
   const toggleTask = useToggleTask(workspace.id);
+  const [editing, setEditing] = useState<Task | null>(null);
   const { data: categories = [] } = useCategories(workspace.id);
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
@@ -120,6 +122,7 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         loading={tasks.isPending}
         error={tasks.isError}
         onRetry={() => void tasks.refetch()}
+        onOpen={setEditing}
         onToggle={(task) => {
           // One save at a time: a second tap would be based on an outdated version.
           if (toggleTask.isPending) return;
@@ -139,6 +142,9 @@ export function TaskViewPage({ view }: { view: TaskView }) {
       />
 
       {isMobile ? <NewTaskButton fab defaults={defaults} /> : null}
+
+      {/* Mounted only while open, so it starts fresh from the tapped task each time. */}
+      {editing ? <EditTaskDialog task={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
