@@ -3,7 +3,14 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import { nextStatus, useToggleTask } from './useTaskMutations';
+import { emptyTaskForm, taskFormSchema } from './schema';
+import {
+  TaskConflictError,
+  TaskDeletedError,
+  nextStatus,
+  useToggleTask,
+  useUpdateTask,
+} from './useTaskMutations';
 import { tasksKey, type Task } from './useTasks';
 
 // Fake Supabase: every chained call returns the chain; maybeSingle() resolves to `result`.
@@ -31,11 +38,16 @@ const task = (patch: Partial<Task> = {}) =>
   }) as Task;
 
 function setup(initial: Task) {
+  return setupHook(initial, () => useToggleTask('ws1'));
+}
+
+/** Renders `useHook` with a cache holding one task. */
+function setupHook<R>(initial: Task, useHook: () => R) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(tasksKey('ws1'), [initial]);
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
-  const { result: hook } = renderHook(() => useToggleTask('ws1'), { wrapper });
+  const { result: hook } = renderHook(useHook, { wrapper });
   const cached = () => queryClient.getQueryData<Task[]>(tasksKey('ws1'))?.[0];
   return { hook, cached };
 }
@@ -102,5 +114,45 @@ describe('useToggleTask (§8.3.5)', () => {
     await act(() => hook.current.mutateAsync(task()).catch(() => {}));
     expect(cached()?.status).toBe('pending');
     expect(toast.error).toHaveBeenCalledWith("You're offline. That change wasn't saved.");
+  });
+});
+
+describe('useUpdateTask (§8.3.4)', () => {
+  const input = taskFormSchema.parse({ ...emptyTaskForm(), title: 'Buy oat milk' });
+  // Answers the update first, then the follow-up fetch.
+  const answers = (...results: (typeof result)[]) => {
+    const next = vi.fn();
+    for (const r of results) next.mockResolvedValueOnce(r);
+    chain.maybeSingle = next;
+  };
+  const save = async (hook: { current: ReturnType<typeof useUpdateTask> }) => {
+    let caught: unknown;
+    await act(() => hook.current.mutateAsync({ task: task(), input }).catch((e) => (caught = e)));
+    return caught;
+  };
+
+  it('saves the form against the version the form was opened with', async () => {
+    answers({ data: task({ title: 'Buy oat milk', version: 4 }), error: null });
+    const { hook, cached } = setupHook(task(), () => useUpdateTask('ws1'));
+    expect(await save(hook)).toBeUndefined();
+    expect(calls).toContainEqual({ method: 'eq', args: ['version', 3] });
+    expect(cached()).toMatchObject({ title: 'Buy oat milk', version: 4 });
+  });
+
+  it('reports a conflict with the latest saved task, and caches it', async () => {
+    const latest = task({ title: 'Buy soy milk', version: 5 });
+    answers({ data: null, error: null }, { data: latest, error: null });
+    const { hook, cached } = setupHook(task(), () => useUpdateTask('ws1'));
+    const error = await save(hook);
+    expect(error).toBeInstanceOf(TaskConflictError);
+    expect((error as TaskConflictError).latest).toEqual(latest);
+    expect(cached()).toEqual(latest);
+  });
+
+  it('reports a deleted task and removes it from the cache', async () => {
+    answers({ data: null, error: null }, { data: null, error: null });
+    const { hook, cached } = setupHook(task(), () => useUpdateTask('ws1'));
+    expect(await save(hook)).toBeInstanceOf(TaskDeletedError);
+    expect(cached()).toBeUndefined();
   });
 });
