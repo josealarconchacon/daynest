@@ -85,13 +85,47 @@ describe('EditTaskDialog (§8.3.4)', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('stays open with the typed changes on a conflict', async () => {
-    mutateAsync.mockRejectedValue(new TaskConflictError({ ...task, version: 4 }));
-    const { onClose, user } = setup();
-    await rename(user);
-    expect(toast.error).toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Title')).toHaveValue('Dentist at 4');
+  describe('when someone else saved first', () => {
+    const latest = { ...task, title: 'Dentist moved', version: 4 } as Task;
+    const conflictFirst = () => mutateAsync.mockRejectedValueOnce(new TaskConflictError(latest));
+
+    it('shows the Conflict dialog and keeps the edit form', async () => {
+      conflictFirst();
+      const { onClose, user } = setup();
+      await rename(user);
+      expect(screen.getByRole('dialog', { name: 'This task just changed' })).toBeInTheDocument();
+      expect(screen.getByText('Dentist moved')).toBeInTheDocument();
+      expect(screen.getByText('Dentist at 4')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('Review latest version loads their task into the form', async () => {
+      conflictFirst();
+      const { user } = setup();
+      await rename(user);
+      await user.click(screen.getByRole('button', { name: 'Review latest version' }));
+      expect(screen.queryByRole('dialog', { name: 'This task just changed' })).toBeNull();
+      expect(screen.getByLabelText('Title')).toHaveValue('Dentist moved');
+
+      // The next save is checked against their version.
+      mutateAsync.mockResolvedValueOnce(latest);
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ task: latest }));
+    });
+
+    it('Save my version saves what was typed over their task', async () => {
+      conflictFirst();
+      mutateAsync.mockResolvedValueOnce({ ...latest, title: 'Dentist at 4', version: 5 });
+      const { onClose, user } = setup();
+      await rename(user);
+      await user.click(screen.getByRole('button', { name: 'Save my version' }));
+      expect(mutateAsync).toHaveBeenLastCalledWith({
+        task: latest,
+        input: expect.objectContaining({ title: 'Dentist at 4' }),
+      });
+      expect(toast).toHaveBeenCalledWith('Task saved');
+      expect(onClose).toHaveBeenCalledOnce();
+    });
   });
 
   it('Cancel closes without saving', async () => {
