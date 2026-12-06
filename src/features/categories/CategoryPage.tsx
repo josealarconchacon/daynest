@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ListTodo, Pencil, Trash2 } from 'lucide-react';
 import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
+import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
 import { categoryTasks } from '@/features/tasks/selectors';
 import { TaskList } from '@/features/tasks/TaskList';
-import { useTasks } from '@/features/tasks/useTasks';
+import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { todayLocal } from '@/lib/dates';
@@ -22,6 +23,7 @@ export function CategoryPage() {
   const { openEdit, openDelete } = useCategoryDialogs();
   const tasks = useTasks(workspace.id);
   const toggleTask = useToggleTask(workspace.id);
+  const [editing, setEditing] = useState<Task | null>(null);
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
 
@@ -76,6 +78,7 @@ export function CategoryPage() {
         loading={tasks.isPending}
         error={tasks.isError}
         onRetry={() => void tasks.refetch()}
+        onOpen={setEditing}
         onToggle={(task) => {
           // One save at a time: a second tap would be based on an outdated version.
           if (!toggleTask.isPending) toggleTask.mutate(task);
@@ -91,6 +94,9 @@ export function CategoryPage() {
       />
 
       {isMobile ? <NewTaskButton fab defaults={{ categoryId: category.id }} /> : null}
+
+      {/* Mounted only while open, so it starts fresh from the tapped task each time. */}
+      {editing ? <EditTaskDialog task={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
