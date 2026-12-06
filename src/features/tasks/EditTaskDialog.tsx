@@ -1,54 +1,95 @@
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
+import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
+import { ConflictDialog } from './ConflictDialog';
 import { taskToForm, type TaskInput } from './schema';
 import { TaskForm } from './TaskForm';
 import { TaskConflictError, TaskDeletedError, useUpdateTask } from './useTaskMutations';
 import type { Task } from './useTasks';
 
+/**
+ * Edit dialog for one task (§8.3.4), a bottom sheet on mobile.
+ * `task` is the task as it was when the dialog opened; saving checks it is still current.
+ */
 export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const { workspace } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const updateTask = useUpdateTask(workspace.id);
+  const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
-  async function save(input: TaskInput) {
+  // The version the next save is checked against. "Review latest version" moves it forward.
+  const [base, setBase] = useState(task);
+  // Set when a save hit someone else's change: their task and what this user typed.
+  const [conflict, setConflict] = useState<{ latest: Task; mine: TaskInput } | null>(null);
+
+  /** Saves `input` over `from`. Rethrows only errors the caller should show. */
+  async function save(from: Task, input: TaskInput) {
     try {
-      await updateTask.mutateAsync({ task, input });
+      await updateTask.mutateAsync({ task: from, input });
     } catch (error) {
       if (error instanceof TaskDeletedError) {
         toast.error('Someone else deleted this task.');
         onClose();
         return;
       }
-      if (error instanceof TaskConflictError) {
-        // Keep the form and what was typed. 3h-3 replaces this with the Conflict dialog.
-        toast.error('Someone else just changed this task, so your changes were not saved.');
+      if (error instanceof TaskConflictError && error.latest) {
+        setConflict({ latest: error.latest, mine: input });
         return;
       }
-      throw error; // TaskForm shows the offline or generic message.
+      throw error;
     }
     toast('Task saved');
     onClose();
   }
 
   return (
-    <ResponsiveDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title="Edit task"
-      maxWidth={540}
-    >
-      <TaskForm
-        initial={taskToForm(task)}
-        categories={categories}
-        showStatus
-        submitLabel="Save changes"
-        onCancel={onClose}
-        onSubmit={save}
-      />
-    </ResponsiveDialog>
+    <>
+      <ResponsiveDialog
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        title="Edit task"
+        maxWidth={540}
+      >
+        <TaskForm
+          // A new key restarts the form, so it shows the version in `base`.
+          key={base.version}
+          initial={taskToForm(base)}
+          categories={categories}
+          showStatus
+          submitLabel="Save changes"
+          onCancel={onClose}
+          // Errors that reach TaskForm (offline, other) show inline.
+          onSubmit={(input) => save(base, input)}
+        />
+      </ResponsiveDialog>
+
+      {conflict ? (
+        <ConflictDialog
+          latest={conflict.latest}
+          mine={conflict.mine}
+          categories={categoryNames}
+          onCancel={() => setConflict(null)}
+          onReviewLatest={() => {
+            // The form reloads with their version; the user re-applies their edits.
+            setBase(conflict.latest);
+            setConflict(null);
+          }}
+          onSaveMine={async () => {
+            // Saving over `latest` passes the version check: an on-purpose overwrite.
+            try {
+              await save(conflict.latest, conflict.mine);
+            } catch (error) {
+              setConflict(null);
+              toast.error(isNetworkError(error) ? OFFLINE_ERROR : GENERIC_ERROR);
+            }
+          }}
+        />
+      ) : null}
+    </>
   );
 }
