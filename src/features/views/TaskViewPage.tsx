@@ -5,6 +5,7 @@ import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
 import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
+import { QuickAdd } from '@/features/tasks/QuickAdd';
 import {
   allTasks,
   completedTasks,
@@ -14,6 +15,7 @@ import {
 } from '@/features/tasks/selectors';
 import { TaskList } from '@/features/tasks/TaskList';
 import { orderAsBefore, useHeldOrder } from '@/features/tasks/useHeldOrder';
+import { useQuickAdd } from '@/features/tasks/useQuickAdd';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -26,6 +28,8 @@ interface ViewConfig {
   empty: { icon: ReactNode; title: string; body: string; canAdd: boolean };
   /** Defaults for a task created from this view */
   defaults: (today: IsoDate) => { dueDate?: string };
+  /** Shows the one-line "Add a task…" input (due today). */
+  quickAdd?: boolean;
 }
 
 const VIEWS = {
@@ -39,6 +43,7 @@ const VIEWS = {
       canAdd: true,
     },
     defaults: (today) => ({ dueDate: today }),
+    quickAdd: true,
   },
   upcoming: {
     title: 'Upcoming',
@@ -100,12 +105,21 @@ export function TaskViewPage({ view }: { view: TaskView }) {
   const today = todayLocal();
 
   const { held, hold } = useHeldOrder();
+  const quickAdd = useQuickAdd(workspace.id);
+
+  // QuickAdds the server doesn't have yet, by id. Skip any the list already holds.
+  const unsaved = useMemo(() => {
+    const saved = new Set(tasks.data?.map((t) => t.id));
+    return new Map(
+      quickAdd.unsaved.filter((u) => !saved.has(u.task.id)).map((u) => [u.task.id, u]),
+    );
+  }, [tasks.data, quickAdd.unsaved]);
 
   // Just-toggled rows keep their place for a moment (see useHeldOrder).
-  const rows = useMemo(
-    () => orderAsBefore(tasks.data ?? [], held, (list) => config.select(list, today)),
-    [config, tasks.data, held, today],
-  );
+  const rows = useMemo(() => {
+    const all = [...(tasks.data ?? []), ...[...unsaved.values()].map((u) => u.task)];
+    return orderAsBefore(all, held, (list) => config.select(list, today));
+  }, [config, tasks.data, unsaved, held, today]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const defaults = config.defaults(today);
 
@@ -115,6 +129,8 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         {config.title}
       </h1>
 
+      {config.quickAdd ? <QuickAdd onAdd={(title) => quickAdd.add(title, today)} /> : null}
+
       <TaskList
         tasks={rows}
         categories={categoryMap}
@@ -122,6 +138,7 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         loading={tasks.isPending}
         error={tasks.isError}
         onRetry={() => void tasks.refetch()}
+        unsaved={unsaved}
         onOpen={setEditing}
         onToggle={(task) => {
           // One save at a time: a second tap would be based on an outdated version.
