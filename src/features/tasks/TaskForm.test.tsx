@@ -14,11 +14,13 @@ function setup({
   cats = categories,
   showStatus = false,
   onSubmit = vi.fn<(input: TaskInput) => Promise<void>>().mockResolvedValue(undefined),
+  onCreateCategory,
 }: {
   initial?: TaskFormValues;
   cats?: typeof categories;
   showStatus?: boolean;
   onSubmit?: (input: TaskInput) => Promise<void>;
+  onCreateCategory?: (name: string) => Promise<string>;
 } = {}) {
   render(
     <TaskForm
@@ -28,6 +30,7 @@ function setup({
       submitLabel="Create task"
       onSubmit={onSubmit}
       onCancel={vi.fn()}
+      onCreateCategory={onCreateCategory}
     />,
   );
   return { user: userEvent.setup(), onSubmit };
@@ -134,5 +137,41 @@ describe('TaskForm (§8.3.3)', () => {
     expect(screen.getByLabelText('Title')).toHaveValue('Buy milk');
     expect(screen.getByLabelText('Description (optional)')).toHaveValue('2%');
     expect(screen.getByRole('button', { name: 'Create task' })).toBeEnabled();
+  });
+
+  describe('New category (inline)', () => {
+    it('is hidden unless the parent can create categories', () => {
+      setup();
+      expect(screen.queryByRole('button', { name: 'New category' })).toBeNull();
+    });
+
+    it('creates the category and picks it for the task', async () => {
+      // The parent's list grows once the category is saved, like the cache update does.
+      const cats = [...categories];
+      const onCreateCategory = vi.fn(async (name: string) => {
+        cats.push({ id: 'c3', name });
+        return 'c3';
+      });
+      const { user, onSubmit } = setup({ cats, onCreateCategory });
+
+      await user.type(screen.getByLabelText('Title'), 'Groceries');
+      await user.click(screen.getByRole('button', { name: 'New category' }));
+      await user.type(screen.getByLabelText('New category name'), 'Errands{Enter}');
+
+      expect(onCreateCategory).toHaveBeenCalledWith('Errands');
+      expect(screen.queryByLabelText('New category name')).toBeNull();
+      expect(screen.getByLabelText('Category')).toHaveValue('c3');
+      // Enter in the inline field didn't save the task.
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      await submit(user);
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'c3' }));
+    });
+
+    it('is offered even when there are no categories yet', () => {
+      setup({ cats: [], onCreateCategory: vi.fn() });
+      expect(screen.getByText("You haven't created any categories yet.")).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'New category' })).toBeInTheDocument();
+    });
   });
 });
