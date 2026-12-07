@@ -8,15 +8,19 @@ const TITLE_MAX = 200;
 export function QuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
   const [title, setTitle] = useState('');
 
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    onAdd(trimmed);
+    setTitle('');
+  }
+
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const trimmed = title.trim();
-        if (!trimmed) return; // blank Enter does nothing
-        onAdd(trimmed);
-        setTitle('');
-      }}
+      onSubmit={submit}
       className="flex h-12 items-center gap-2 rounded-sm border border-border-strong bg-surface px-3 focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/20 md:h-10"
     >
       <Plus className="size-4 shrink-0 text-muted" aria-hidden />
