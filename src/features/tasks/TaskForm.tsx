@@ -1,5 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
 import { Button, FormError, Input, Select, Textarea } from '@/components';
+import { InlineCategoryForm } from '@/features/categories/InlineCategoryForm';
 import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
 import { taskFormSchema, type TaskFormValues, type TaskInput } from './schema';
@@ -20,8 +22,7 @@ const STATUSES = [
 ] as const;
 
 /**
- * Task fields + validation (§8.3.3). Owns the field values; the parent decides what
- * saving means. If saving fails, the form stays open with everything the user typed.
+ * Task fields + validation
  */
 export function TaskForm({
   initial,
@@ -30,20 +31,24 @@ export function TaskForm({
   submitLabel,
   onSubmit,
   onCancel,
+  onCreateCategory,
 }: {
   initial: TaskFormValues;
   /** The workspace's categories, for the picker. */
   categories: readonly { id: string; name: string }[];
-  /** Status is only edited on existing tasks (3h). */
+  /** Status is only edited on existing tasks. */
   showStatus?: boolean;
   submitLabel: string;
   onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
+  /** Creates a category from its name and resolves to its id. Shows "New category" when set. */
+  onCreateCategory?: (name: string) => Promise<string>;
 }) {
   const [values, setValues] = useState<TaskFormValues>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const priorityLabelId = useId();
 
   const set = <K extends Field>(key: K, value: TaskFormValues[K]) =>
@@ -55,14 +60,17 @@ export function TaskForm({
 
     const parsed = taskFormSchema.safeParse(values);
     const next: FieldErrors = {};
+
     for (const issue of parsed.error?.issues ?? []) {
       const key = issue.path[0] as Field;
       next[key] ??= issue.message;
     }
+
     // The chosen category may have been deleted while the form was open.
     if (values.categoryId && !categories.some((c) => c.id === values.categoryId)) {
       next.categoryId = 'That category no longer exists. Pick another one.';
     }
+
     setErrors(next);
     if (!parsed.success || Object.keys(next).length > 0) return;
 
@@ -89,6 +97,7 @@ export function TaskForm({
           maxLength={200}
           autoFocus
         />
+
         <Textarea
           label="Description (optional)"
           value={values.description}
@@ -98,26 +107,54 @@ export function TaskForm({
           rows={2}
         />
 
-        {categories.length === 0 ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Category</span>
-            <p className="text-sm text-muted">You haven't created any categories yet.</p>
-          </div>
-        ) : (
-          <Select
-            label="Category"
-            value={values.categoryId ?? ''}
-            onChange={(e) => set('categoryId', e.target.value || null)}
-            error={errors.categoryId}
-          >
-            <option value="">No category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        )}
+        <div className="flex flex-col gap-2">
+          {categories.length === 0 ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Category</span>
+              <p className="text-sm text-muted">You haven't created any categories yet.</p>
+            </div>
+          ) : (
+            <Select
+              label="Category"
+              value={values.categoryId ?? ''}
+              onChange={(e) => set('categoryId', e.target.value || null)}
+              error={errors.categoryId}
+            >
+              <option value="">No category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          {onCreateCategory ? (
+            creatingCategory ? (
+              <InlineCategoryForm
+                categories={categories}
+                onCancel={() => setCreatingCategory(false)}
+                onCreate={async (name) => {
+                  const id = await onCreateCategory(name);
+                  // Pick the new category for this task.
+                  set('categoryId', id);
+                  setCreatingCategory(false);
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon={<Plus className="size-4" />}
+                onClick={() => setCreatingCategory(true)}
+                className="self-start"
+              >
+                New category
+              </Button>
+            )
+          ) : null}
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <span id={priorityLabelId} className="text-sm font-medium">
@@ -131,6 +168,7 @@ export function TaskForm({
           >
             {PRIORITIES.map((p) => {
               const pressed = values.priority === p.id;
+
               return (
                 <button
                   key={p.id}
