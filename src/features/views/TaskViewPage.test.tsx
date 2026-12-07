@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceContext } from '@/app/providers/workspaceContext';
+import type { UnsavedTask } from '@/features/tasks/useQuickAdd';
 import type { Task } from '@/features/tasks/useTasks';
 import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
 import { TaskViewPage } from './TaskViewPage';
@@ -22,6 +23,9 @@ vi.mock('@/features/tasks/useTaskMutations', () => ({
   useToggleTask: () => toggle,
 }));
 vi.mock('@/lib/breakpoints', () => ({ useBreakpoint: () => breakpoint }));
+// QuickAdd spy plus the rows it hasn't saved yet.
+const quickAdd = { add: vi.fn(), unsaved: [] as UnsavedTask[] };
+vi.mock('@/features/tasks/useQuickAdd', () => ({ useQuickAdd: () => quickAdd }));
 
 // Fields the page reads; the rest don't matter here.
 const task = (title: string, patch: Partial<Task> = {}): Partial<Task> => ({
@@ -55,6 +59,8 @@ beforeEach(() => {
   breakpoint = 'desktop';
   toggle.mutate.mockClear();
   toggle.isPending = false;
+  quickAdd.add.mockClear();
+  quickAdd.unsaved = [];
   tasks = [
     task('Pay rent', { due_date: '2026-12-04' }),
     task('Buy milk', { due_date: '2026-12-05' }),
@@ -162,5 +168,42 @@ describe('TaskViewPage (§3.5)', () => {
     breakpoint = 'mobile';
     setup('today');
     expect(screen.getByRole('button', { name: 'New task' })).toBeInTheDocument();
+  });
+
+  describe('QuickAdd', () => {
+    const draft = (title: string, status: UnsavedTask['status']): UnsavedTask => ({
+      task: task(title, { due_date: '2026-12-05' }) as Task,
+      status,
+      retry: vi.fn(),
+      discard: vi.fn(),
+    });
+
+    it('shows on Today only', () => {
+      setup('upcoming');
+      expect(screen.queryByRole('textbox', { name: 'Add a task' })).toBeNull();
+      setup('today');
+      expect(screen.getByRole('textbox', { name: 'Add a task' })).toBeInTheDocument();
+    });
+
+    it('Enter adds the task due today', async () => {
+      setup('today');
+      const user = userEvent.setup();
+      await user.type(screen.getByRole('textbox', { name: 'Add a task' }), 'Water plants{Enter}');
+      expect(quickAdd.add).toHaveBeenCalledWith('Water plants', '2026-12-05');
+    });
+
+    it('lists rows not saved yet, marked as such', () => {
+      quickAdd.unsaved = [draft('Water plants', 'failed')];
+      setup('today');
+      expect(screen.getByText('Water plants').closest('li')).toHaveTextContent('Not saved');
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('shows a row once when the list already has it', () => {
+      quickAdd.unsaved = [draft('Buy milk', 'saving')];
+      setup('today');
+      expect(screen.getAllByText('Buy milk')).toHaveLength(1);
+      expect(screen.queryByText('Saving…')).toBeNull();
+    });
   });
 });
