@@ -60,14 +60,17 @@ export function TaskForm({
 
     const parsed = taskFormSchema.safeParse(values);
     const next: FieldErrors = {};
+
     for (const issue of parsed.error?.issues ?? []) {
       const key = issue.path[0] as Field;
       next[key] ??= issue.message;
     }
+
     // The chosen category may have been deleted while the form was open.
     if (values.categoryId && !categories.some((c) => c.id === values.categoryId)) {
       next.categoryId = 'That category no longer exists. Pick another one.';
     }
+
     setErrors(next);
     if (!parsed.success || Object.keys(next).length > 0) return;
 
@@ -94,6 +97,7 @@ export function TaskForm({
           maxLength={200}
           autoFocus
         />
+
         <Textarea
           label="Description (optional)"
           value={values.description}
@@ -125,29 +129,30 @@ export function TaskForm({
             </Select>
           )}
 
-          {}
-          {onCreateCategory && creatingCategory ? (
-            <InlineCategoryForm
-              categories={categories}
-              onCancel={() => setCreatingCategory(false)}
-              onCreate={async (name) => {
-                const id = await onCreateCategory(name);
-                // Pick the new category for this task.
-                set('categoryId', id);
-                setCreatingCategory(false);
-              }}
-            />
-          ) : onCreateCategory ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon={<Plus className="size-4" />}
-              onClick={() => setCreatingCategory(true)}
-              className="self-start"
-            >
-              New category
-            </Button>
+          {onCreateCategory ? (
+            creatingCategory ? (
+              <InlineCategoryForm
+                categories={categories}
+                onCancel={() => setCreatingCategory(false)}
+                onCreate={async (name) => {
+                  const id = await onCreateCategory(name);
+                  // Pick the new category for this task.
+                  set('categoryId', id);
+                  setCreatingCategory(false);
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon={<Plus className="size-4" />}
+                onClick={() => setCreatingCategory(true)}
+                className="self-start"
+              >
+                New category
+              </Button>
+            )
           ) : null}
         </div>
 
@@ -163,6 +168,7 @@ export function TaskForm({
           >
             {PRIORITIES.map((p) => {
               const pressed = values.priority === p.id;
+
               return (
                 <button
                   key={p.id}
