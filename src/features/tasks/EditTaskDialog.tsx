@@ -4,7 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
-import { useCategories } from '@/features/categories/useCategories';
+import { DEFAULT_CATEGORY_COLOR } from '@/features/categories/palette';
+import { useCategories, useCreateCategory } from '@/features/categories/useCategories';
 import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
 import { ConflictDialog } from './ConflictDialog';
 import { taskToForm, type TaskInput } from './schema';
@@ -22,6 +23,7 @@ export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => v
   const { data: categories = [] } = useCategories(workspace.id);
   const updateTask = useUpdateTask(workspace.id);
   const deleteTask = useDeleteTask(workspace.id);
+  const createCategory = useCreateCategory(workspace.id);
   const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
   const [base, setBase] = useState(task);
@@ -68,6 +70,16 @@ export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => v
           onCancel={onClose}
           // Errors that reach TaskForm (offline, other) show inline.
           onSubmit={(input) => save(base, input)}
+          onCreateCategory={async (name) => {
+            // Name only; color and icon can be changed on the Categories page.
+            const category = await createCategory.mutateAsync({
+              name,
+              description: '',
+              color: DEFAULT_CATEGORY_COLOR,
+              icon: null,
+            });
+            return category.id;
+          }}
         />
 
         {}
