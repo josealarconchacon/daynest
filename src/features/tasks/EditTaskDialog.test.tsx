@@ -10,6 +10,9 @@ import type { Task } from './useTasks';
 
 const mutateAsync = vi.fn();
 const deleteMutate = vi.fn();
+const createCategory = vi.fn();
+// Shared with the mock, so a saved category shows up in the list like the cache update does.
+const categories = [{ id: 'c1', name: 'Home' }];
 
 // Keep the real error classes; replace only the save.
 vi.mock('./useTaskMutations', async (importOriginal) => ({
@@ -18,7 +21,8 @@ vi.mock('./useTaskMutations', async (importOriginal) => ({
   useDeleteTask: () => ({ mutate: deleteMutate }),
 }));
 vi.mock('@/features/categories/useCategories', () => ({
-  useCategories: () => ({ data: [{ id: 'c1', name: 'Home' }] }),
+  useCategories: () => ({ data: categories }),
+  useCreateCategory: () => ({ mutateAsync: createCategory }),
 }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
@@ -54,6 +58,8 @@ async function rename(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   mutateAsync.mockReset();
   deleteMutate.mockReset();
+  createCategory.mockReset();
+  categories.splice(1); // keep only Home
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -136,6 +142,32 @@ describe('EditTaskDialog (§8.3.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Delete task' }));
     expect(deleteMutate).toHaveBeenCalledWith(task);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('creates a category inline and saves the task with it', async () => {
+    createCategory.mockImplementation(async (input: { name: string }) => {
+      const row = { id: 'c2', name: input.name };
+      categories.push(row);
+      return row;
+    });
+    mutateAsync.mockResolvedValue({ ...task, category_id: 'c2', version: 4 });
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    await user.type(screen.getByLabelText('New category name'), 'Health{Enter}');
+
+    expect(createCategory).toHaveBeenCalledWith({
+      name: 'Health',
+      description: '',
+      color: 'teal',
+      icon: null,
+    });
+    expect(screen.getByLabelText('Category')).toHaveValue('c2');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      task,
+      input: expect.objectContaining({ categoryId: 'c2' }),
+    });
   });
 
   it('Cancel closes without saving', async () => {
