@@ -15,6 +15,7 @@ vi.mock('@/features/tasks/useTasks', () => ({
 }));
 vi.mock('@/features/categories/useCategories', () => ({
   useCategories: () => ({ data: [{ id: 'c1', name: 'Home', color: 'green', icon: null }] }),
+  useCreateCategory: () => ({}),
 }));
 // Toggle spy: tests check what the page sends, not the save itself.
 const toggle = { mutate: vi.fn(), isPending: false };

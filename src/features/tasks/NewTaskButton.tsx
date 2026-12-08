@@ -4,16 +4,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
 import { useWorkspace } from '@/app/providers/workspaceContext';
-import { useCategories } from '@/features/categories/useCategories';
+import { DEFAULT_CATEGORY_COLOR } from '@/features/categories/palette';
+import { useCategories, useCreateCategory } from '@/features/categories/useCategories';
 import { cn } from '@/lib/cn';
 import { emptyTaskForm } from './schema';
 import { TaskForm } from './TaskForm';
 import { useCreateTask } from './useTaskMutations';
 
-/**
- * A "New task" button with its own create dialog (a bottom sheet on mobile).
- * `defaults` pre-fill the form, e.g. today's date on the Today page.
- */
 export function NewTaskButton({
   defaults,
   label = 'New task',
@@ -33,6 +30,7 @@ export function NewTaskButton({
   const { workspace } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const createTask = useCreateTask(workspace.id);
+  const createCategory = useCreateCategory(workspace.id);
   const [open, setOpen] = useState(false);
 
   return (
@@ -64,6 +62,16 @@ export function NewTaskButton({
               await createTask.mutateAsync(input);
               toast('Task created');
               setOpen(false);
+            }}
+            onCreateCategory={async (name) => {
+              // Name only; color and icon can be changed on the Categories page.
+              const category = await createCategory.mutateAsync({
+                name,
+                description: '',
+                color: DEFAULT_CATEGORY_COLOR,
+                icon: null,
+              });
+              return category.id;
             }}
           />
         ) : null}

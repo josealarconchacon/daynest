@@ -7,10 +7,14 @@ import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
 import { NewTaskButton } from './NewTaskButton';
 
 const mutateAsync = vi.fn();
+const createCategory = vi.fn();
+// Shared with the mock, so a saved category shows up in the list like the cache update does.
+const categories = [{ id: 'c1', name: 'Home' }];
 
 vi.mock('./useTaskMutations', () => ({ useCreateTask: () => ({ mutateAsync }) }));
 vi.mock('@/features/categories/useCategories', () => ({
-  useCategories: () => ({ data: [{ id: 'c1', name: 'Home' }] }),
+  useCategories: () => ({ data: categories }),
+  useCreateCategory: () => ({ mutateAsync: createCategory }),
 }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
@@ -27,6 +31,8 @@ function setup(props: Parameters<typeof NewTaskButton>[0] = {}) {
 
 beforeEach(() => {
   mutateAsync.mockReset();
+  createCategory.mockReset();
+  categories.splice(1); // keep only Home
   vi.mocked(toast).mockClear();
 });
 
@@ -77,5 +83,30 @@ describe('NewTaskButton (§8.3.3)', () => {
   it('has an accessible name when it shows only the icon', () => {
     setup({ iconOnly: true });
     expect(screen.getByRole('button', { name: 'New task' })).toBeInTheDocument();
+  });
+
+  it('creates a category inline and uses it for the new task', async () => {
+    createCategory.mockImplementation(async (input: { name: string }) => {
+      const row = { id: 'c2', name: input.name };
+      categories.push(row);
+      return row;
+    });
+    mutateAsync.mockResolvedValue({ id: 't1' });
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'New task' }));
+    await user.type(screen.getByLabelText('Title'), 'Groceries');
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    await user.type(screen.getByLabelText('New category name'), 'Errands{Enter}');
+
+    expect(createCategory).toHaveBeenCalledWith({
+      name: 'Errands',
+      description: '',
+      color: 'teal',
+      icon: null,
+    });
+    expect(screen.getByLabelText('Category')).toHaveValue('c2');
+
+    await user.click(screen.getByRole('button', { name: 'Create task' }));
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'c2' }));
   });
 });
