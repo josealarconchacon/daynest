@@ -19,6 +19,7 @@ vi.mock('./useCategories', () => ({
     isPending: false,
     isError: false,
   }),
+  useCreateCategory: () => ({}),
 }));
 
 vi.mock('@/features/tasks/useTasks', () => ({
