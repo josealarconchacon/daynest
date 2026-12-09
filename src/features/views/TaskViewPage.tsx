@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { CalendarClock, CircleCheck, ListTodo, PartyPopper, Sun } from 'lucide-react';
+import { CalendarClock, CircleCheck, ListFilter, ListTodo, PartyPopper, Sun } from 'lucide-react';
 import { EmptyState } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
@@ -11,11 +11,14 @@ import {
   completedTasks,
   dayTasks,
   overdueTasks,
+  refineTasks,
   upcomingTasks,
 } from '@/features/tasks/selectors';
+import { TaskFilters } from '@/features/tasks/TaskFilters';
 import { TaskList } from '@/features/tasks/TaskList';
 import { orderAsBefore, useHeldOrder } from '@/features/tasks/useHeldOrder';
 import { useQuickAdd } from '@/features/tasks/useQuickAdd';
+import { useTaskFilters } from '@/features/tasks/useTaskFilters';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -106,6 +109,8 @@ export function TaskViewPage({ view }: { view: TaskView }) {
 
   const { held, hold } = useHeldOrder();
   const quickAdd = useQuickAdd(workspace.id);
+  const filters = useTaskFilters();
+  const { priority, sort } = filters;
 
   // QuickAdds the server doesn't have yet, by id. Skip any the list already holds.
   const unsaved = useMemo(() => {
@@ -115,11 +120,20 @@ export function TaskViewPage({ view }: { view: TaskView }) {
     );
   }, [tasks.data, quickAdd.unsaved]);
 
+  const all = useMemo(
+    () => [...(tasks.data ?? []), ...[...unsaved.values()].map((u) => u.task)],
+    [tasks.data, unsaved],
+  );
+  // How many tasks the view has before the priority filter: decides which empty state shows.
+  const viewCount = useMemo(() => config.select(all, today).length, [config, all, today]);
   // Just-toggled rows keep their place for a moment (see useHeldOrder).
-  const rows = useMemo(() => {
-    const all = [...(tasks.data ?? []), ...[...unsaved.values()].map((u) => u.task)];
-    return orderAsBefore(all, held, (list) => config.select(list, today));
-  }, [config, tasks.data, unsaved, held, today]);
+  const rows = useMemo(
+    () =>
+      orderAsBefore(all, held, (list) =>
+        refineTasks(config.select(list, today), { priority, sort }),
+      ),
+    [config, all, held, today, priority, sort],
+  );
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const defaults = config.defaults(today);
 
@@ -130,6 +144,15 @@ export function TaskViewPage({ view }: { view: TaskView }) {
       </h1>
 
       {config.quickAdd ? <QuickAdd onAdd={(title) => quickAdd.add(title, today)} /> : null}
+
+      {viewCount > 0 ? (
+        <TaskFilters
+          priority={priority}
+          sort={sort}
+          onPriorityChange={filters.setPriority}
+          onSortChange={filters.setSort}
+        />
+      ) : null}
 
       <TaskList
         tasks={rows}
@@ -147,14 +170,22 @@ export function TaskViewPage({ view }: { view: TaskView }) {
           toggleTask.mutate(task);
         }}
         empty={
-          <EmptyState
-            icon={config.empty.icon}
-            title={config.empty.title}
-            body={config.empty.body}
-            action={
-              config.empty.canAdd ? <NewTaskButton label="Add task" defaults={defaults} /> : null
-            }
-          />
+          priority && viewCount > 0 ? (
+            <EmptyState
+              icon={<ListFilter className="size-6" />}
+              title={`No ${priority}-priority tasks here`}
+              body="Change the priority filter to see the rest."
+            />
+          ) : (
+            <EmptyState
+              icon={config.empty.icon}
+              title={config.empty.title}
+              body={config.empty.body}
+              action={
+                config.empty.canAdd ? <NewTaskButton label="Add task" defaults={defaults} /> : null
+              }
+            />
+          )
         }
       />
 
