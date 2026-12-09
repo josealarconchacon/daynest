@@ -33,7 +33,11 @@ vi.mock('@/features/tasks/useTaskMutations', () => ({
   useToggleTask: () => toggle,
 }));
 
-const task = (title: string, categoryId: string | null): Partial<Task> => ({
+const task = (
+  title: string,
+  categoryId: string | null,
+  patch: Partial<Task> = {},
+): Partial<Task> => ({
   id: title,
   title,
   category_id: categoryId,
@@ -43,6 +47,7 @@ const task = (title: string, categoryId: string | null): Partial<Task> => ({
   status: 'pending',
   completed_at: null,
   created_at: '2026-12-01T10:00:00Z',
+  ...patch,
 });
 
 function setup(path = '/w/ws1/c/c1') {
@@ -98,6 +103,26 @@ describe('CategoryPage', () => {
     setup();
     await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Laundry' }));
     expect(toggle.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 'Laundry' }));
+  });
+
+  it('a priority pill narrows the list', async () => {
+    tasks = [task('Laundry', 'c1', { priority: 'high' }), task('Dishes', 'c1')];
+    setup();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'High' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Laundry')).toBeInTheDocument();
+  });
+
+  it('reads the sort from the URL', () => {
+    tasks = [task('Laundry', 'c1'), task('Dishes', 'c1', { created_at: '2026-12-02T10:00:00Z' })];
+    setup('/w/ws1/c/c1?sort=newest');
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Dishes');
+  });
+
+  it('explains when the filter leaves nothing, keeping the pills', () => {
+    setup('/w/ws1/c/c1?priority=high');
+    expect(screen.getByText('No high-priority tasks here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
   });
 
   it('sends an unknown category to Manage categories', async () => {
