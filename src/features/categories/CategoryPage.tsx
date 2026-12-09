@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { ListTodo, Pencil, Trash2 } from 'lucide-react';
+import { ListFilter, ListTodo, Pencil, Trash2 } from 'lucide-react';
 import { Button, EmptyState, IconButton, LoadError, Skeleton } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
-import { categoryTasks } from '@/features/tasks/selectors';
+import { categoryTasks, refineTasks } from '@/features/tasks/selectors';
+import { TaskFilters } from '@/features/tasks/TaskFilters';
 import { TaskList } from '@/features/tasks/TaskList';
+import { useTaskFilters } from '@/features/tasks/useTaskFilters';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -24,13 +26,20 @@ export function CategoryPage() {
   const tasks = useTasks(workspace.id);
   const toggleTask = useToggleTask(workspace.id);
   const [editing, setEditing] = useState<Task | null>(null);
+  const filters = useTaskFilters();
+  const { priority, sort } = filters;
   const isMobile = useBreakpoint() === 'mobile';
   const today = todayLocal();
 
   // Hooks run before the early returns below (React's rules of hooks).
-  const rows = useMemo(
+  // The category's tasks before the priority filter: decides which empty state shows.
+  const inCategory = useMemo(
     () => (categoryId ? categoryTasks(tasks.data ?? [], categoryId) : []),
     [tasks.data, categoryId],
+  );
+  const rows = useMemo(
+    () => refineTasks(inCategory, { priority, sort }),
+    [inCategory, priority, sort],
   );
   const categoryMap = useMemo(
     () => new Map((categories ?? []).map((c) => [c.id, c])),
@@ -71,6 +80,16 @@ export function CategoryPage() {
           <Trash2 aria-hidden className="size-4" />
         </IconButton>
       </header>
+
+      {inCategory.length > 0 ? (
+        <TaskFilters
+          priority={priority}
+          sort={sort}
+          onPriorityChange={filters.setPriority}
+          onSortChange={filters.setSort}
+        />
+      ) : null}
+
       <TaskList
         tasks={rows}
         categories={categoryMap}
@@ -84,12 +103,20 @@ export function CategoryPage() {
           if (!toggleTask.isPending) toggleTask.mutate(task);
         }}
         empty={
-          <EmptyState
-            icon={<ListTodo className="size-6" />}
-            title={`No tasks in ${category.name}`}
-            body={`Tasks you add here are filed under ${category.name}.`}
-            action={<NewTaskButton label="Add task" defaults={{ categoryId: category.id }} />}
-          />
+          priority && inCategory.length > 0 ? (
+            <EmptyState
+              icon={<ListFilter className="size-6" />}
+              title={`No ${priority}-priority tasks here`}
+              body="Change the priority filter to see the rest."
+            />
+          ) : (
+            <EmptyState
+              icon={<ListTodo className="size-6" />}
+              title={`No tasks in ${category.name}`}
+              body={`Tasks you add here are filed under ${category.name}.`}
+              action={<NewTaskButton label="Add task" defaults={{ categoryId: category.id }} />}
+            />
+          )
         }
       />
 
