@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceContext } from '@/app/providers/workspaceContext';
 import type { UnsavedTask } from '@/features/tasks/useQuickAdd';
@@ -42,11 +43,14 @@ const task = (title: string, patch: Partial<Task> = {}): Partial<Task> => ({
   ...patch,
 });
 
-function setup(view: Parameters<typeof TaskViewPage>[0]['view']) {
+/** `search` is the URL's query, e.g. '?priority=high'. */
+function setup(view: Parameters<typeof TaskViewPage>[0]['view'], search = '') {
   const page = () => (
-    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
-      <TaskViewPage view={view} />
-    </WorkspaceContext.Provider>
+    <MemoryRouter initialEntries={[`/w/ws1/${view}${search}`]}>
+      <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
+        <TaskViewPage view={view} />
+      </WorkspaceContext.Provider>
+    </MemoryRouter>
   );
   const { rerender } = render(page());
   // Re-render after changing `tasks`, like a cache update would.
@@ -205,6 +209,46 @@ describe('TaskViewPage (§3.5)', () => {
       setup('today');
       expect(screen.getAllByText('Buy milk')).toHaveLength(1);
       expect(screen.queryByText('Saving…')).toBeNull();
+    });
+  });
+
+  describe('priority filter and sort (§8.3.6)', () => {
+    const titles = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+
+    beforeEach(() => {
+      tasks = [
+        task('Pay rent', { priority: 'high' }),
+        task('Buy milk', { priority: 'low' }),
+        task('Call mom', { priority: 'medium', created_at: '2026-12-02T10:00:00Z' }),
+      ];
+    });
+
+    it('a priority pill narrows the list', async () => {
+      setup('all');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'High' }));
+      expect(titles()).toEqual([expect.stringContaining('Pay rent')]);
+    });
+
+    it('reads the filter and sort from the URL', () => {
+      setup('all', '?sort=newest');
+      expect(titles()[0]).toContain('Call mom');
+      expect(screen.getByLabelText('Sort')).toHaveValue('newest');
+    });
+
+    it('explains when the filter leaves nothing', () => {
+      tasks = [task('Pay rent', { priority: 'high' })];
+      setup('all', '?priority=low');
+      expect(screen.getByText('No low-priority tasks here')).toBeInTheDocument();
+      expect(screen.getByText('Change the priority filter to see the rest.')).toBeInTheDocument();
+      // The pills stay, so the filter can be changed back.
+      expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
+    });
+
+    it('an empty view shows its own empty state, without filters', () => {
+      tasks = [];
+      setup('all', '?priority=low');
+      expect(screen.getByText('No tasks yet')).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Priority' })).toBeNull();
     });
   });
 });
