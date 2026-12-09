@@ -21,8 +21,6 @@ const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
 export const isOpen = (t: ViewTask) => t.status !== 'completed';
 
-// ── Comparators (each returns <0, 0 or >0, like Array.sort expects) ──
-
 const openFirst: Compare<ViewTask> = (a, b) => Number(!isOpen(a)) - Number(!isOpen(b));
 const byPriority: Compare<ViewTask> = (a, b) =>
   PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
@@ -66,8 +64,6 @@ function view<T extends ViewTask>(
   return tasks.filter(keep).sort(compare);
 }
 
-// ── Views (§3.5) ──
-
 /** Sort for Today and a calendar day: open first, then by time (none last), then priority. */
 const daySort = chain(openFirst, byDueTime, byPriority, byCreated);
 /** Sort for All tasks and a category: open first, then due date (none last), then priority. */
@@ -87,7 +83,7 @@ export function upcomingTasks<T extends ViewTask>(tasks: readonly T[], today: Is
   );
 }
 
-/** Open tasks due before today. Due today is never overdue, even after its time (D9). */
+/** Open tasks due before today. Due today is never overdue, even after its time*/
 export function overdueTasks<T extends ViewTask>(tasks: readonly T[], today: IsoDate): T[] {
   return view(
     tasks,
@@ -113,4 +109,51 @@ export function allTasks<T extends ViewTask>(tasks: readonly T[]): T[] {
 /** Tasks in one category. */
 export function categoryTasks<T extends ViewTask>(tasks: readonly T[], categoryId: string): T[] {
   return view(tasks, (t) => t.category_id === categoryId, allSort);
+}
+
+export type Priority = ViewTask['priority'];
+const PRIORITIES: readonly Priority[] = ['high', 'medium', 'low'];
+
+/** User-picked sorts. No sort = the view's own order. Open tasks always stay first. */
+export const TASK_SORTS = ['due', 'priority', 'newest'] as const;
+export type TaskSort = (typeof TASK_SORTS)[number];
+
+const SORTS: Record<TaskSort, Compare<ViewTask>> = {
+  due: chain(openFirst, byDueDate, byDueTime, byPriority, byCreated),
+  priority: chain(openFirst, byPriority, byDueDate, byDueTime, byCreated),
+  newest: chain(openFirst, (a, b) => b.created_at.localeCompare(a.created_at)),
+};
+
+/** Tasks whose title or description contains `query`, ignoring case. A blank query keeps all. */
+export function searchTasks<T extends { title: string; description: string }>(
+  tasks: readonly T[],
+  query: string,
+): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...tasks];
+  return tasks.filter(
+    (t) => t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q),
+  );
+}
+
+/** Narrows to one priority (null keeps all), then re-sorts if a sort is picked. */
+export function refineTasks<T extends ViewTask>(
+  tasks: readonly T[],
+  { priority, sort }: { priority: Priority | null; sort: TaskSort | null },
+): T[] {
+  const kept = priority ? tasks.filter((t) => t.priority === priority) : [...tasks];
+  return sort ? kept.sort(SORTS[sort]) : kept;
+}
+
+/** Reads `?priority=` and `?sort=`. Unknown values (an old or edited link) count as unset. */
+export function parseTaskFilters(params: URLSearchParams): {
+  priority: Priority | null;
+  sort: TaskSort | null;
+} {
+  const priority = params.get('priority');
+  const sort = params.get('sort');
+  return {
+    priority: PRIORITIES.find((p) => p === priority) ?? null,
+    sort: TASK_SORTS.find((s) => s === sort) ?? null,
+  };
 }

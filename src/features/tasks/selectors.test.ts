@@ -5,6 +5,9 @@ import {
   completedTasks,
   dayTasks,
   overdueTasks,
+  parseTaskFilters,
+  refineTasks,
+  searchTasks,
   upcomingTasks,
   type ViewTask,
 } from './selectors';
@@ -173,5 +176,98 @@ describe('view sorting (§3.5)', () => {
     const input = [tomorrow, todayOpen];
     allTasks(input);
     expect(input).toEqual([tomorrow, todayOpen]);
+  });
+});
+
+describe('search, filter, sort (§8.3.6)', () => {
+  const ids = (list: readonly { id: string }[]) => list.map((t) => t.id);
+
+  describe('searchTasks', () => {
+    const tasks = [
+      { id: 'a', title: 'Buy MILK', description: '' },
+      { id: 'b', title: 'Dentist', description: 'bring the milk voucher' },
+      { id: 'c', title: 'Laundry', description: '' },
+    ];
+
+    it('matches title or description, ignoring case', () => {
+      expect(ids(searchTasks(tasks, 'Milk'))).toEqual(['a', 'b']);
+    });
+
+    it('ignores surrounding spaces', () => {
+      expect(ids(searchTasks(tasks, '  laundry '))).toEqual(['c']);
+    });
+
+    it('a blank query keeps everything', () => {
+      expect(ids(searchTasks(tasks, '   '))).toEqual(['a', 'b', 'c']);
+    });
+  });
+
+  describe('refineTasks', () => {
+    const list = () => [
+      task('low-soon', { priority: 'low', due_date: '2026-12-06' }),
+      task('high-late', { priority: 'high', due_date: '2026-12-20' }),
+      task('high-done', { priority: 'high', status: 'completed', due_date: '2026-12-01' }),
+      task('med-none', { priority: 'medium' }),
+    ];
+
+    it('nothing picked: same tasks, same order', () => {
+      expect(ids(refineTasks(list(), { priority: null, sort: null }))).toEqual(ids(list()));
+    });
+
+    it('keeps one priority', () => {
+      expect(ids(refineTasks(list(), { priority: 'high', sort: null }))).toEqual([
+        'high-late',
+        'high-done',
+      ]);
+    });
+
+    it('sort by due date: soonest first, no date last, completed at the end', () => {
+      expect(ids(refineTasks(list(), { priority: null, sort: 'due' }))).toEqual([
+        'low-soon',
+        'high-late',
+        'med-none',
+        'high-done',
+      ]);
+    });
+
+    it('sort by priority: high first, completed at the end', () => {
+      expect(ids(refineTasks(list(), { priority: null, sort: 'priority' }))).toEqual([
+        'high-late',
+        'med-none',
+        'low-soon',
+        'high-done',
+      ]);
+    });
+
+    it('sort by newest: last created first, completed at the end', () => {
+      expect(ids(refineTasks(list(), { priority: null, sort: 'newest' }))).toEqual([
+        'med-none',
+        'high-late',
+        'low-soon',
+        'high-done',
+      ]);
+    });
+
+    it('does not reorder the input array', () => {
+      const input = list();
+      refineTasks(input, { priority: null, sort: 'priority' });
+      expect(ids(input)).toEqual(ids(list()));
+    });
+  });
+
+  describe('parseTaskFilters', () => {
+    it('reads priority and sort from the URL', () => {
+      expect(parseTaskFilters(new URLSearchParams('priority=high&sort=newest'))).toEqual({
+        priority: 'high',
+        sort: 'newest',
+      });
+    });
+
+    it('treats missing or unknown values as unset', () => {
+      expect(parseTaskFilters(new URLSearchParams('priority=urgent'))).toEqual({
+        priority: null,
+        sort: null,
+      });
+    });
   });
 });
