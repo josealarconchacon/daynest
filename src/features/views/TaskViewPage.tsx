@@ -1,5 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { CalendarClock, CircleCheck, ListFilter, ListTodo, PartyPopper, Sun } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import {
+  CalendarClock,
+  CircleCheck,
+  ListFilter,
+  ListTodo,
+  PartyPopper,
+  Search,
+  Sun,
+} from 'lucide-react';
 import { EmptyState } from '@/components';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategories } from '@/features/categories/useCategories';
@@ -12,6 +21,7 @@ import {
   dayTasks,
   overdueTasks,
   refineTasks,
+  searchTasks,
   upcomingTasks,
 } from '@/features/tasks/selectors';
 import { TaskFilters } from '@/features/tasks/TaskFilters';
@@ -26,7 +36,8 @@ import { addDaysIso, todayLocal, type IsoDate } from '@/lib/dates';
 
 interface ViewConfig {
   title: string;
-  select: (tasks: readonly Task[], today: IsoDate) => Task[];
+  /** `query` is the search text (`?q=`); only the Search view uses it. */
+  select: (tasks: readonly Task[], today: IsoDate, query: string) => Task[];
   /** Empty-state `canAdd` shows an "Add task" action. */
   empty: { icon: ReactNode; title: string; body: string; canAdd: boolean };
   /** Defaults for a task created from this view */
@@ -92,11 +103,22 @@ const VIEWS = {
     },
     defaults: () => ({}),
   },
+  search: {
+    title: 'Search',
+    select: (tasks, _today, query) => searchTasks(allTasks(tasks), query),
+    empty: {
+      icon: <Search className="size-6" />,
+      title: 'No matching tasks',
+      body: 'Try a different word.',
+      canAdd: false,
+    },
+    defaults: () => ({}),
+  },
 } satisfies Record<string, ViewConfig>;
 
 export type TaskView = keyof typeof VIEWS;
 
-/** Today, Upcoming, Overdue, Completed and All tasks: one page, five configs. */
+/** Today, Upcoming, Overdue, Completed, All tasks and Search: one page, six configs. */
 export function TaskViewPage({ view }: { view: TaskView }) {
   const config: ViewConfig = VIEWS[view];
   const { workspace } = useWorkspace();
@@ -111,6 +133,7 @@ export function TaskViewPage({ view }: { view: TaskView }) {
   const quickAdd = useQuickAdd(workspace.id);
   const filters = useTaskFilters();
   const { priority, sort } = filters;
+  const query = useSearchParams()[0].get('q') ?? '';
 
   // QuickAdds the server doesn't have yet, by id. Skip any the list already holds.
   const unsaved = useMemo(() => {
@@ -125,14 +148,17 @@ export function TaskViewPage({ view }: { view: TaskView }) {
     [tasks.data, unsaved],
   );
   // How many tasks the view has before the priority filter: decides which empty state shows.
-  const viewCount = useMemo(() => config.select(all, today).length, [config, all, today]);
+  const viewCount = useMemo(
+    () => config.select(all, today, query).length,
+    [config, all, today, query],
+  );
   // Just-toggled rows keep their place for a moment (see useHeldOrder).
   const rows = useMemo(
     () =>
       orderAsBefore(all, held, (list) =>
-        refineTasks(config.select(list, today), { priority, sort }),
+        refineTasks(config.select(list, today, query), { priority, sort }),
       ),
-    [config, all, held, today, priority, sort],
+    [config, all, held, today, query, priority, sort],
   );
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const defaults = config.defaults(today);
@@ -164,7 +190,6 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         unsaved={unsaved}
         onOpen={setEditing}
         onToggle={(task) => {
-          // One save at a time: a second tap would be based on an outdated version.
           if (toggleTask.isPending) return;
           hold(task);
           toggleTask.mutate(task);
