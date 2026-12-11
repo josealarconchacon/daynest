@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
+import { SearchBox } from '@/features/tasks/SearchBox';
 import { WorkspaceSwitcher } from '@/features/workspace/WorkspaceSwitcher';
 import { cn } from '@/lib/cn';
 
@@ -19,7 +20,14 @@ export function Topbar({ compact = false }: { compact?: boolean }) {
     >
       {compact && <img src="/favicon.svg" alt="" className="ml-2 size-7 shrink-0" />}
       <WorkspaceSwitcher compact={compact} />
+      {compact ? null : (
+        <div className="flex flex-1 justify-center">
+          <SearchBox />
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-2">
+        {/* Phones: icon that opens a bar over the whole top bar. */}
+        {compact ? <SearchBox compact /> : null}
         <Link
           to={`/w/${workspace.id}/settings`}
           aria-label="Your settings"
