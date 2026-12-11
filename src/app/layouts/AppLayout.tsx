@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useSearchParams } from 'react-router';
+import { TaskViewPage } from '@/features/views/TaskViewPage';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { MobileNavigation } from './MobileNavigation';
 import { Sidebar } from './Sidebar';
@@ -18,6 +19,9 @@ function readCollapsed(): boolean {
 export function AppLayout() {
   const bp = useBreakpoint();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  // A search (`?q=`) replaces the page; clearing it brings the page back (§8.3.6).
+  const searching = !!useSearchParams()[0].get('q')?.trim();
+  const page = searching ? <TaskViewPage view="search" /> : <Outlet />;
 
   function toggle() {
     setCollapsed((c) => {
@@ -34,9 +38,7 @@ export function AppLayout() {
     return (
       <div className="min-h-dvh bg-bg">
         <Topbar compact />
-        <main className="px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))]">
-          <Outlet />
-        </main>
+        <main className="px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))]">{page}</main>
         <MobileNavigation />
       </div>
     );
@@ -50,9 +52,7 @@ export function AppLayout() {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="mx-auto w-full max-w-[1080px] px-6 py-6 lg:px-8 lg:py-8">
-          <Outlet />
-        </main>
+        <main className="mx-auto w-full max-w-[1080px] px-6 py-6 lg:px-8 lg:py-8">{page}</main>
       </div>
     </div>
   );
