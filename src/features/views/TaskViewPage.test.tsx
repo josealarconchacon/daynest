@@ -29,10 +29,10 @@ vi.mock('@/lib/breakpoints', () => ({ useBreakpoint: () => breakpoint }));
 const quickAdd = { add: vi.fn(), unsaved: [] as UnsavedTask[] };
 vi.mock('@/features/tasks/useQuickAdd', () => ({ useQuickAdd: () => quickAdd }));
 
-// Fields the page reads; the rest don't matter here.
 const task = (title: string, patch: Partial<Task> = {}): Partial<Task> => ({
   id: title,
   title,
+  description: '',
   category_id: null,
   due_date: null,
   due_time: null,
@@ -53,7 +53,7 @@ function setup(view: Parameters<typeof TaskViewPage>[0]['view'], search = '') {
     </MemoryRouter>
   );
   const { rerender } = render(page());
-  // Re-render after changing `tasks`, like a cache update would.
+  // Re-render after changing `tasks`
   return { rerender: () => rerender(page()) };
 }
 
@@ -249,6 +249,35 @@ describe('TaskViewPage (§3.5)', () => {
       setup('all', '?priority=low');
       expect(screen.getByText('No tasks yet')).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Priority' })).toBeNull();
+    });
+  });
+
+  describe('Search (§8.3.6)', () => {
+    it('lists tasks matching ?q= from every view, completed included', () => {
+      tasks = [
+        task('Buy milk', { due_date: '2026-12-05' }),
+        task('Dentist', { description: 'bring the MILK voucher', due_date: '2026-12-20' }),
+        task('Milk run', { status: 'completed', completed_at: '2026-12-01T09:00:00Z' }),
+        task('Laundry'),
+      ];
+      setup('search', '?q=milk');
+      expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
+      expect(screen.getAllByRole('listitem')).toHaveLength(3);
+      expect(screen.queryByText('Laundry')).toBeNull();
+    });
+
+    it('says when nothing matches', () => {
+      setup('search', '?q=zebra');
+      expect(screen.getByText('No matching tasks')).toBeInTheDocument();
+      expect(screen.getByText('Try a different word.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add task' })).toBeNull();
+    });
+
+    it('the priority filter narrows the results too', () => {
+      tasks = [task('Milk', { priority: 'high' }), task('More milk', { priority: 'low' })];
+      setup('search', '?q=milk&priority=high');
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+      expect(screen.getByText('Milk')).toBeInTheDocument();
     });
   });
 });
