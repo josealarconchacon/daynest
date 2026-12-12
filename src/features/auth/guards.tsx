@@ -4,7 +4,7 @@ import { useAuth } from '@/app/providers/authContext';
 import { AppShellSkeleton } from '@/app/AppShellSkeleton';
 import { safeNextPath } from './safeNextPath';
 
-/** Members-only routes. Without a session → /signin?next=<where they were going> (§3.6). */
+/** Members-only routes. Without a session → /signin?next=<where they were going>. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const { status, sessionEnded } = useAuth();
   const location = useLocation();
@@ -18,7 +18,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return children ?? <Outlet />;
 }
 
-/** Landing and auth pages: a registered user with a session goes straight to the app (§3.6). */
+/** Landing and auth pages: a registered user with a session goes straight to the app . */
 export function RedirectIfSignedIn({ children }: { children?: ReactNode }) {
   const { status, isAnonymous } = useAuth();
   const location = useLocation();

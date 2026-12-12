@@ -1,7 +1,6 @@
 import { Toaster } from 'sonner';
 import { useBreakpoint } from '@/lib/breakpoints';
 
-/** §4.4: 3.4 s, max 3, bottom-right on desktop, above the tab bar on mobile. */
 export function ToastProvider() {
   const bp = useBreakpoint();
   return (

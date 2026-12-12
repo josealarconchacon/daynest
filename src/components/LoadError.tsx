@@ -1,6 +1,6 @@
 import { Button } from './Button';
 
-/** load errors: an inline card with Try again (toasts are not used for load errors). */
+/** load errors: an inline card with Try again */
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div

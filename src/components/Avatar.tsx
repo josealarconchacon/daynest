@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/initials';
 
-/** Initials avatar. Guests use the violet guest color (§4.1). */
+/** Initials avatar. */
 export function Avatar({
   name,
   guest = false,

@@ -8,13 +8,20 @@ export interface ModalProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  /** §4.3: 540 task, 480 category, 560 share */
+  /** 540 task, 480 category, 560 share */
   maxWidth?: 480 | 540 | 560;
   children: ReactNode;
 }
 
-/** Desktop/tablet dialog. Radix gives focus trap, Esc to close, focus return and scroll lock. */
-export function Modal({ open, onOpenChange, title, description, maxWidth = 540, children }: ModalProps) {
+/** Desktop/tablet dialog.*/
+export function Modal({
+  open,
+  onOpenChange,
+  title,
+  description,
+  maxWidth = 540,
+  children,
+}: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -36,7 +43,9 @@ export function Modal({ open, onOpenChange, title, description, maxWidth = 540, 
             </Dialog.Close>
           </div>
           {description ? (
-            <Dialog.Description className="mb-4 text-sm text-text-2">{description}</Dialog.Description>
+            <Dialog.Description className="mb-4 text-sm text-text-2">
+              {description}
+            </Dialog.Description>
           ) : (
             <Dialog.Description className="sr-only">{title}</Dialog.Description>
           )}

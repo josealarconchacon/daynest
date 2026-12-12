@@ -3,7 +3,7 @@ import { useWorkspace } from '@/app/providers/workspaceContext';
 import { cn } from '@/lib/cn';
 import { mobileTabs } from './navItems';
 
-/** mobile bottom tab bar: fixed, 80 px including the safe area, so Safari's toolbar never hides it. */
+/** mobile bottom tab bar: fixed, 80 px including the safe area*/
 export function MobileNavigation() {
   const { workspace } = useWorkspace();
   const { pathname } = useLocation();

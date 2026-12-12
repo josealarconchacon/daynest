@@ -10,8 +10,6 @@ import { resetPasswordSchema, validate } from './schema';
 
 /**
  * Password reset. The emailed link signs the user in with a recovery session
- * (supabase-js reads it from the URL); without one, the link has expired or was already used.
- * Signed-in users can also reach this page from Settings to change their password.
  */
 export function ResetPasswordPage() {
   const { status, isAnonymous } = useAuth();
@@ -61,7 +59,7 @@ export function ResetPasswordPage() {
       setFormError(authErrorMessage('resetPassword', err));
       return;
     }
-    // Sign out every other device; this one stays signed in (§5.3).
+    // Sign out every other device; this one stays signed in.
     await supabase.auth.signOut({ scope: 'others' });
     toast('Password updated');
     navigate('/app', { replace: true });

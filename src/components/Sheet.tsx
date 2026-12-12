@@ -6,15 +6,11 @@ export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Full-screen for long forms such as Edit task (§3.2). */
+  /** Full-screen for long forms such as Edit task . */
   fullScreen?: boolean;
   children: ReactNode;
 }
 
-/**
- * Mobile bottom sheet (§3.2). Tap scrim / Esc closes; uses 100dvh and safe-area padding.
- * TODO Phase 7: swipe-down to close and close-on-browser-Back (push a history entry on open).
- */
 export function Sheet({ open, onOpenChange, title, fullScreen = false, children }: SheetProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -28,7 +24,10 @@ export function Sheet({ open, onOpenChange, title, fullScreen = false, children 
           )}
         >
           {!fullScreen && (
-            <div aria-hidden className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" />
+            <div
+              aria-hidden
+              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-strong"
+            />
           )}
           <Dialog.Title className="px-5 pt-4 pb-2 text-xl font-semibold">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{title}</Dialog.Description>

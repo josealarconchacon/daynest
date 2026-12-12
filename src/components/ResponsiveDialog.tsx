@@ -3,7 +3,7 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import { Modal, type ModalProps } from './Modal';
 import { Sheet } from './Sheet';
 
-/** a centered modal on tablet/desktop, a bottom sheet on mobile. */
+/** centered modal on tablet/desktop, a bottom sheet on mobile. */
 export function ResponsiveDialog({
   open,
   onOpenChange,

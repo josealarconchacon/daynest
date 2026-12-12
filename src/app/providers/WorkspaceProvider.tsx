@@ -11,7 +11,6 @@ import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext
 
 /**
  * validates membership for `:workspaceId`. Not a member (or the workspace doesn't exist)
- * → /404, never revealing which (§3.1).
  */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { workspaceId } = useParams();
@@ -37,7 +36,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [workspace, user, isAnonymous, profile, queryClient]);
 
-  // "Last view" = path + search params, written on every navigation inside a workspace (§3.6).
+  // "Last view" = path + search params, written on every navigation inside a workspace.
   useEffect(() => {
     if (workspace) setLastView(workspace.id, location.pathname + location.search);
   }, [workspace, location.pathname, location.search]);

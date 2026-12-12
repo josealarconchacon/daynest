@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** §3.4: skeleton rows appear only after 200 ms (none if data is faster). */
+/** skeleton rows appear only after 200 ms (none if data is faster). */
 export function Skeleton({ rows = 4, delayMs = 200 }: { rows?: number; delayMs?: number }) {
   const [visible, setVisible] = useState(delayMs === 0);
   useEffect(() => {

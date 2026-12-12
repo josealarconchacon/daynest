@@ -19,7 +19,6 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger text-white hover:opacity-90',
 };
 
-// §4.3 sizes: sm 32, md 40, lg 48
 const sizes: Record<Size, string> = {
   sm: 'h-8 px-3 text-[13px]',
   md: 'h-10 px-4 text-sm',
@@ -27,7 +26,16 @@ const sizes: Record<Size, string> = {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading = false, icon, disabled, className, children, ...rest },
+  {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    icon,
+    disabled,
+    className,
+    children,
+    ...rest
+  },
   ref,
 ) {
   return (

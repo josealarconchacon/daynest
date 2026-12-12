@@ -37,7 +37,7 @@ export const router = createBrowserRouter([
           { path: '/forgot-password', element: <ForgotPasswordPage /> },
         ],
       },
-      // Needs the recovery session from the emailed link, so it is not behind RedirectIfSignedIn.
+      // Recovery session from the emailed link, so it is not behind RedirectIfSignedIn.
       { path: '/reset-password', element: <ResetPasswordPage /> },
       {
         element: <RequireAuth />,
