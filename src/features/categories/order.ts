@@ -34,7 +34,7 @@ export function positionBetween(before?: number, after?: number): number {
 export interface PositionUpdate {
   id: string;
   position: number;
-  /** The version this change is based on (optimistic concurrency, §5.6). */
+  /** The version this change is based on (optimistic concurrency,. */
   baseVersion: number;
 }
 

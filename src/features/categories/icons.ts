@@ -8,11 +8,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-/**
- * Optional category icons (Lucide). The ids must match the `categories.icon` check constraint
- * in supabase/migrations/0002_tables.sql (palette.test.ts enforces this). "No icon" is `null`.
- * To add an icon: add it here AND in a new migration that widens the check constraint.
- */
 export const CATEGORY_ICONS = [
   { id: 'home', label: 'Home', Icon: House },
   { id: 'briefcase', label: 'Work', Icon: Briefcase },

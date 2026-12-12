@@ -13,11 +13,6 @@ import type { Category } from './useCategories';
 
 type FieldErrors = Partial<Record<'name' | 'description', string>>;
 
-/**
- * The category form (create and edit) owns its field state; the parent decides what saving
- * means through `onSubmit` and closes the dialog when it's done. If the parent keeps the
- * dialog open (failure or conflict), the form stays filled with everything the user typed.
- */
 export function CategoryForm({
   initial,
   categories,

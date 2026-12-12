@@ -1,8 +1,3 @@
-/**
- * Category colors. The database stores the id ('teal'), never the hex, so the palette can be
- * retuned later without a data migration. The ids must match the `categories.color` check
- * constraint in supabase/migrations/0002_tables.sql (palette.test.ts enforces this).
- */
 export const CATEGORY_COLORS = [
   { id: 'slate', label: 'Slate', hex: '#64748B' },
   { id: 'red', label: 'Red', hex: '#DC2626' },

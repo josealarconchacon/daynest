@@ -4,15 +4,6 @@ import { CategoryForm } from './CategoryForm';
 import { isSameCategory, type CategoryInput } from './schema';
 import { CategoryConflictError, useUpdateCategory, type Category } from './useCategories';
 
-/**
- * Edit flow with optimistic concurrency (§5.6, §8.3.8).
- *
- * `baseVersion` is the version the user started editing from. Saving sends it along; if someone
- * else saved in between, the update matches nothing and we get a CategoryConflictError:
- * - changed → keep the user's input, show what it is now, and move `baseVersion` to the latest
- *   version. Saving again is then a deliberate overwrite; Cancel keeps their version.
- * - deleted → nothing left to edit: close and say so.
- */
 export function EditCategoryForm({
   workspaceId,
   category,

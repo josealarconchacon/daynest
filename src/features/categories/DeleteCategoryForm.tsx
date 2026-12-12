@@ -12,11 +12,6 @@ import {
   type Category,
 } from './useCategories';
 
-/**
- * §8.3.9 Delete category. Always confirms. When the category has tasks the user chooses what
- * happens to them: "Keep the tasks" (default, the safe choice) or "Delete the tasks too".
- * Never deletes tasks without saying so on the button itself.
- */
 export function DeleteCategoryForm({
   workspaceId,
   category,
