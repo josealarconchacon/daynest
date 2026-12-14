@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,12 +21,19 @@ vi.mock('@/features/categories/categoryDialogsContext', () => ({
 }));
 vi.mock('@/features/categories/useCategories', () => ({ useCategories: () => categories }));
 vi.mock('@/features/tasks/useTasks', () => ({ useTasks: () => ({ ...tasks, refetch }) }));
+vi.mock('@/features/tasks/EditTaskDialog', () => ({
+  EditTaskDialog: ({ task }: { task: Task }) => (
+    <div role="dialog" aria-label={`Edit ${task.title}`} />
+  ),
+}));
 vi.mock('@/features/tasks/NewTaskButton', () => ({
   NewTaskButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
 }));
 
 const task = (id: string, patch: Partial<Task> = {}): Partial<Task> => ({
   id,
+  title: id,
+  category_id: null,
   due_date: null,
   due_time: null,
   priority: 'medium',
@@ -108,5 +115,38 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't load your tasks.");
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('lists the next upcoming tasks and the most recently changed', () => {
+    tasks.data = [
+      task('Dentist', { due_date: '2026-12-08', updated_at: '2026-12-04T10:00:00Z' }),
+      task('Pay rent', { due_date: '2026-12-06', updated_at: '2026-12-02T10:00:00Z' }),
+      task('Buy milk', { due_date: '2026-12-05', updated_at: '2026-12-05T08:00:00Z' }),
+    ];
+    setup();
+    const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+    expect(
+      within(upcoming)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([expect.stringContaining('Pay rent'), expect.stringContaining('Dentist')]);
+    const recent = screen.getByRole('region', { name: 'Recently changed' });
+    expect(
+      within(recent)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining('Buy milk'),
+      expect.stringContaining('Dentist'),
+      expect.stringContaining('Pay rent'),
+    ]);
+  });
+
+  it('tapping a task opens it for editing', async () => {
+    tasks.data = [task('Dentist', { due_date: '2026-12-08' })];
+    setup();
+    const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+    await userEvent.click(within(upcoming).getByRole('button', { name: /Dentist/ }));
+    expect(screen.getByRole('dialog', { name: 'Edit Dentist' })).toBeInTheDocument();
   });
 });
