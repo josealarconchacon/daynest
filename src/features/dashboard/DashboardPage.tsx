@@ -5,15 +5,17 @@ import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useCategoryDialogs } from '@/features/categories/categoryDialogsContext';
 import { useCategories } from '@/features/categories/useCategories';
+import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
-import { useTasks } from '@/features/tasks/useTasks';
+import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { todayLocal } from '@/lib/dates';
 import { greeting, longDate } from './greeting';
 import { ProgressCard } from './ProgressCard';
 import { StatCards } from './StatCards';
-import { dashboardStats, todayProgress } from './stats';
+import { dashboardStats, recentlyChanged, todayProgress, upcomingPreview } from './stats';
+import { TaskCard } from './TaskCard';
 
-/** Greeting, then: first-time card, "No tasks yet", or the stats and today's progress. */
+/** Greeting, then: first-time card, "No tasks yet", or stats, progress, upcoming and recent. */
 export function DashboardPage() {
   const { profile } = useAuth();
   const { workspace } = useWorkspace();
@@ -22,10 +24,17 @@ export function DashboardPage() {
   const { openCreate } = useCategoryDialogs();
   const categories = useCategories(workspace.id);
   const tasks = useTasks(workspace.id);
+  const [editing, setEditing] = useState<Task | null>(null);
 
   const list = tasks.data;
   const stats = useMemo(() => list && dashboardStats(list, today), [list, today]);
   const progress = useMemo(() => list && todayProgress(list, today), [list, today]);
+  const upcoming = useMemo(() => upcomingPreview(list ?? [], today), [list, today]);
+  const recent = useMemo(() => recentlyChanged(list ?? []), [list]);
+  const categoryMap = useMemo(
+    () => new Map((categories.data ?? []).map((c) => [c.id, c])),
+    [categories.data],
+  );
 
   function body() {
     if (categories.isPending || tasks.isPending) return <Skeleton rows={2} />;
@@ -39,6 +48,25 @@ export function DashboardPage() {
         <>
           <StatCards stats={stats} />
           <ProgressCard progress={progress} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <TaskCard
+              title="Upcoming"
+              tasks={upcoming}
+              categories={categoryMap}
+              today={today}
+              empty="Nothing coming up."
+              seeAll="upcoming"
+              onOpen={setEditing}
+            />
+            <TaskCard
+              title="Recently changed"
+              tasks={recent}
+              categories={categoryMap}
+              today={today}
+              empty="No changes yet."
+              onOpen={setEditing}
+            />
+          </div>
         </>
       );
     }
@@ -77,6 +105,8 @@ export function DashboardPage() {
         <p className="mt-1 text-text-2">{longDate(now)}</p>
       </header>
       {body()}
+      {/* Mounted only while open, so it starts fresh from the tapped task each time. */}
+      {editing ? <EditTaskDialog task={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
