@@ -280,4 +280,16 @@ describe('TaskViewPage (§3.5)', () => {
       expect(screen.getByText('Milk')).toBeInTheDocument();
     });
   });
+
+  it('rolls over at local midnight (page left open)', () => {
+    vi.useFakeTimers(); // timers too, so the midnight timeout can fire
+    vi.setSystemTime(new Date(2026, 11, 5, 23, 59, 30));
+    setup('today');
+    expect(screen.getByText('Buy milk')).toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(31_000));
+    // Dec 6: Buy milk is now overdue, and Dentist is due today.
+    expect(screen.queryByText('Buy milk')).toBeNull();
+    expect(screen.getByText('Dentist')).toBeInTheDocument();
+  });
 });

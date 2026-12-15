@@ -12,7 +12,7 @@ import { useTaskFilters } from '@/features/tasks/useTaskFilters';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
-import { todayLocal } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
 import { CategoryBadge } from './CategoryBadge';
 import { useCategoryDialogs } from './categoryDialogsContext';
 import { useCategories } from './useCategories';
@@ -29,7 +29,8 @@ export function CategoryPage() {
   const filters = useTaskFilters();
   const { priority, sort } = filters;
   const isMobile = useBreakpoint() === 'mobile';
-  const today = todayLocal();
+  // Changes at local midnight, so due labels and overdue dates stay right.
+  const today = useToday();
 
   // Hooks run before the early returns below (React's rules of hooks).
   // The category's tasks before the priority filter: decides which empty state shows.

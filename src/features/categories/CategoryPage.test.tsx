@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceContext } from '@/app/providers/workspaceContext';
 import type { Task } from '@/features/tasks/useTasks';
 import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
@@ -82,6 +82,8 @@ beforeEach(() => {
   ];
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe('CategoryPage', () => {
   it("lists only this category's tasks", () => {
     setup();
@@ -128,5 +130,16 @@ describe('CategoryPage', () => {
   it('sends an unknown category to Manage categories', async () => {
     setup('/w/ws1/c/deleted');
     expect(await screen.findByText('Manage categories')).toBeInTheDocument();
+  });
+
+  it('marks a task overdue once midnight passes (page left open)', () => {
+    vi.useFakeTimers(); // timers too, so the midnight timeout can fire
+    vi.setSystemTime(new Date(2026, 11, 5, 23, 59, 30));
+    tasks = [task('Laundry', 'c1', { due_date: '2026-12-05' })];
+    setup();
+    expect(screen.getByText('Today')).not.toHaveClass('text-danger');
+
+    act(() => vi.advanceTimersByTime(31_000));
+    expect(screen.getByText('Yesterday')).toHaveClass('text-danger');
   });
 });
