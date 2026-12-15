@@ -32,7 +32,8 @@ import { useTaskFilters } from '@/features/tasks/useTaskFilters';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
 import { useToggleTask } from '@/features/tasks/useTaskMutations';
 import { useBreakpoint } from '@/lib/breakpoints';
-import { addDaysIso, todayLocal, type IsoDate } from '@/lib/dates';
+import { addDaysIso, type IsoDate } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
 
 interface ViewConfig {
   title: string;
@@ -127,7 +128,8 @@ export function TaskViewPage({ view }: { view: TaskView }) {
   const [editing, setEditing] = useState<Task | null>(null);
   const { data: categories = [] } = useCategories(workspace.id);
   const isMobile = useBreakpoint() === 'mobile';
-  const today = todayLocal();
+  // Changes at local midnight, so a view left open rolls over.
+  const today = useToday();
 
   const { held, hold } = useHeldOrder();
   const quickAdd = useQuickAdd(workspace.id);
