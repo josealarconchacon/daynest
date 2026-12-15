@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { parseISO } from 'date-fns';
 import { ListTodo, Plus, Sparkles } from 'lucide-react';
 import { Button, EmptyState, LoadError, Skeleton } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
@@ -8,7 +9,7 @@ import { useCategories } from '@/features/categories/useCategories';
 import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
 import { NewTaskButton } from '@/features/tasks/NewTaskButton';
 import { useTasks, type Task } from '@/features/tasks/useTasks';
-import { todayLocal } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
 import { greeting, longDate } from './greeting';
 import { ProgressCard } from './ProgressCard';
 import { StatCards } from './StatCards';
@@ -20,7 +21,8 @@ export function DashboardPage() {
   const { profile } = useAuth();
   const { workspace } = useWorkspace();
   const [now] = useState(() => new Date());
-  const today = todayLocal(now);
+  // Changes at local midnight, so stats and lists roll over on a page left open.
+  const today = useToday();
   const { openCreate } = useCategoryDialogs();
   const categories = useCategories(workspace.id);
   const tasks = useTasks(workspace.id);
@@ -102,7 +104,7 @@ export function DashboardPage() {
         <h1 className="font-display text-[28px] leading-[1.2] font-semibold lg:text-[30px]">
           {greeting(now, profile?.display_name ?? workspace.displayName)}
         </h1>
-        <p className="mt-1 text-text-2">{longDate(now)}</p>
+        <p className="mt-1 text-text-2">{longDate(parseISO(today))}</p>
       </header>
       {body()}
       {/* Mounted only while open, so it starts fresh from the tapped task each time. */}

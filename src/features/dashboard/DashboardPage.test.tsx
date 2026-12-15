@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -148,5 +148,21 @@ describe('DashboardPage', () => {
     const upcoming = screen.getByRole('region', { name: 'Upcoming' });
     await userEvent.click(within(upcoming).getByRole('button', { name: /Dentist/ }));
     expect(screen.getByRole('dialog', { name: 'Edit Dentist' })).toBeInTheDocument();
+  });
+
+  it('rolls the stats over at local midnight (page left open)', () => {
+    vi.useFakeTimers(); // timers too, so the midnight timeout can fire
+    vi.setSystemTime(new Date(2026, 11, 5, 23, 59, 30));
+    tasks.data = [task('Buy milk', { due_date: '2026-12-05' })];
+    setup();
+    expect(screen.getByText('Saturday, December 5')).toBeInTheDocument();
+    expect(stat('Due today')).toHaveTextContent('1');
+    expect(stat('Overdue')).toHaveTextContent('0');
+
+    act(() => vi.advanceTimersByTime(31_000));
+    expect(screen.getByText('Sunday, December 6')).toBeInTheDocument();
+    expect(stat('Due today')).toHaveTextContent('0');
+    expect(stat('Overdue')).toHaveTextContent('1');
+    expect(screen.getByText('Nothing due today')).toBeInTheDocument();
   });
 });
