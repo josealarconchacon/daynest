@@ -44,7 +44,8 @@ begin
 
   -- Joining again (e.g. with a replaced link) moves the membership to this link.
   insert into public.workspace_members(workspace_id, user_id, role, kind, display_name, share_link_id)
-  values (l.workspace_id, uid, 'editor', case when is_anon then 'guest' else 'registered' end, dname, l.id)
+  values (l.workspace_id, uid, 'editor',
+          (case when is_anon then 'guest' else 'registered' end)::public.member_kind, dname, l.id)
   on conflict (workspace_id, user_id) do update
     set share_link_id = excluded.share_link_id, display_name = excluded.display_name, last_seen_at = now();
 
