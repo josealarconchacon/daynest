@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,28 @@ import { CalendarPage } from './CalendarPage';
 let tasks: { data?: Partial<Task>[]; isPending: boolean; isError: boolean };
 const refetch = vi.fn();
 vi.mock('@/features/tasks/useTasks', () => ({ useTasks: () => ({ ...tasks, refetch }) }));
+vi.mock('@/features/categories/useCategories', () => ({ useCategories: () => ({ data: [] }) }));
+const toggle = { mutate: vi.fn(), isPending: false };
+vi.mock('@/features/tasks/useTaskMutations', () => ({ useToggleTask: () => toggle }));
+vi.mock('@/lib/breakpoints', () => ({ useBreakpoint: () => 'desktop' }));
+vi.mock('@/features/tasks/NewTaskButton', () => ({
+  NewTaskButton: ({
+    label = 'New task',
+    defaults,
+  }: {
+    label?: string;
+    defaults: { dueDate: string };
+  }) => (
+    <button type="button" data-due={defaults.dueDate}>
+      {label}
+    </button>
+  ),
+}));
+vi.mock('@/features/tasks/EditTaskDialog', () => ({
+  EditTaskDialog: ({ task }: { task: Task }) => (
+    <div role="dialog" aria-label={`Edit ${task.title}`} />
+  ),
+}));
 
 function Url() {
   return <output aria-label="url">{useLocation().search}</output>;
@@ -28,7 +50,8 @@ function setup(search = '') {
 }
 
 const url = () => screen.getByLabelText('url').textContent;
-const month = () => screen.getByRole('heading', { level: 2 }).textContent;
+// The month heading, e.g. 'December 2026' (the day panel has its own heading).
+const month = () => screen.getByRole('heading', { name: /^\w+ \d{4}$/ }).textContent;
 const selectedDay = () =>
   screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true');
 
@@ -38,6 +61,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 15, 12, 0));
   tasks = { data: [], isPending: false, isError: false };
   refetch.mockClear();
+  toggle.mutate.mockClear();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -96,5 +120,36 @@ describe('CalendarPage', () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('shows the selected day’s tasks; tapping one opens it', async () => {
+    tasks.data = [
+      { id: 'a', title: 'Dentist', due_date: '2026-12-21', status: 'pending', priority: 'medium' },
+      { id: 'b', title: 'Laundry', due_date: '2026-12-22', status: 'pending', priority: 'medium' },
+    ];
+    const user = setup('?date=2026-12-21');
+    const panel = screen.getByRole('region', { name: 'Monday, December 21' });
+    expect(within(panel).getByText('Dentist')).toBeInTheDocument();
+    expect(within(panel).queryByText('Laundry')).toBeNull();
+
+    await user.click(within(panel).getByRole('button', { name: /Dentist/ }));
+    expect(screen.getByRole('dialog', { name: 'Edit Dentist' })).toBeInTheDocument();
+  });
+
+  it('ticking a task in the day saves it', async () => {
+    tasks.data = [
+      { id: 'a', title: 'Dentist', due_date: '2026-12-15', status: 'pending', priority: 'medium' },
+    ];
+    const user = setup();
+    await user.click(screen.getByRole('checkbox', { name: 'Dentist' }));
+    expect(toggle.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+  });
+
+  it('adding a task from an empty day makes it due that day', () => {
+    setup('?date=2026-12-24');
+    expect(screen.getByRole('button', { name: 'Add task on this day' })).toHaveAttribute(
+      'data-due',
+      '2026-12-24',
+    );
   });
 });
