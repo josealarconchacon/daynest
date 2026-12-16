@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  CalendarDays,
   CircleAlert,
   CircleCheck,
   LayoutDashboard,
@@ -16,7 +17,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-// Calendar and Activity come back here when they are built (routes already exist).
+// Activity comes back here when it is built (its route already exists).
 
 /** Desktop sidebar order */
 export const sidebarNav: NavItem[] = [
@@ -26,6 +27,7 @@ export const sidebarNav: NavItem[] = [
   { label: 'Overdue', to: 'overdue', icon: CircleAlert },
   { label: 'Completed', to: 'completed', icon: CircleCheck },
   { label: 'All tasks', to: 'all', icon: ListTodo },
+  { label: 'Calendar', to: 'calendar', icon: CalendarDays },
   { label: 'Manage categories', to: 'categories', icon: Tags },
 ];
 
