@@ -364,16 +364,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_share_link: { Args: { p_workspace_id: string }; Returns: string }
       delete_category: {
         Args: { p_category_id: string; p_mode: string }
         Returns: number
       }
+      get_share_link: { Args: { p_workspace_id: string }; Returns: string }
       is_workspace_member: { Args: { ws: string }; Returns: boolean }
       is_workspace_owner: { Args: { ws: string }; Returns: boolean }
+      join_workspace: {
+        Args: { p_display_name: string; p_token: string }
+        Returns: string
+      }
       member_display_name: {
         Args: { uid: string; ws: string }
         Returns: string
       }
+      peek_share_link: {
+        Args: { p_token: string }
+        Returns: {
+          workspace_name: string
+        }[]
+      }
+      revoke_share_link: { Args: { p_workspace_id: string }; Returns: undefined }
     }
     Enums: {
       member_kind: "registered" | "guest"
