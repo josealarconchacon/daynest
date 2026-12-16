@@ -105,7 +105,7 @@ describe('DashboardPage', () => {
   it('shows a skeleton while loading', () => {
     tasks = { data: undefined, isPending: true, isError: false };
     setup();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Due today/ })).toBeNull();
     expect(screen.queryByText('Start organizing your day')).toBeNull();
   });
 
@@ -164,5 +164,13 @@ describe('DashboardPage', () => {
     expect(stat('Due today')).toHaveTextContent('0');
     expect(stat('Overdue')).toHaveTextContent('1');
     expect(screen.getByText('Nothing due today')).toBeInTheDocument();
+  });
+
+  it('links to the Calendar (phones reach it from Home)', () => {
+    setup();
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'href',
+      '/w/ws1/calendar',
+    );
   });
 });

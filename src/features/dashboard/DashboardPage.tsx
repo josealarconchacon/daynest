@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { parseISO } from 'date-fns';
-import { ListTodo, Plus, Sparkles } from 'lucide-react';
+import { Link } from 'react-router';
+import { CalendarDays, ListTodo, Plus, Sparkles } from 'lucide-react';
 import { Button, EmptyState, LoadError, Skeleton } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
@@ -100,8 +101,16 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-display text-[28px] leading-[1.2] font-semibold lg:text-[30px]">
+      <header className="relative">
+        {/* Phones have no sidebar: Calendar is reached from Home (§3.2). */}
+        <Link
+          to="calendar"
+          className="absolute top-0 right-0 inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent sm:hidden"
+        >
+          <CalendarDays aria-hidden className="size-4" />
+          Calendar
+        </Link>
+        <h1 className="pr-28 font-display text-[28px] leading-[1.2] font-semibold sm:pr-0 lg:text-[30px]">
           {greeting(now, profile?.display_name ?? workspace.displayName)}
         </h1>
         <p className="mt-1 text-text-2">{longDate(parseISO(today))}</p>

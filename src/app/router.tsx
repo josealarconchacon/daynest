@@ -18,6 +18,7 @@ import { LandingPage } from '@/features/landing/LandingPage';
 import { CategoryDialogsProvider } from '@/features/categories/CategoryDialogsProvider';
 import { ManageCategoriesPage } from '@/features/categories/ManageCategoriesPage';
 import { CategoryPage } from '@/features/categories/CategoryPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
 
 export const router = createBrowserRouter([
   {
@@ -61,7 +62,7 @@ export const router = createBrowserRouter([
               { path: 'all', element: <TaskViewPage view="all" /> },
               { path: 'categories', element: <ManageCategoriesPage /> },
               { path: 'c/:categoryId', element: <CategoryPage /> },
-              { path: 'calendar', element: <EmptyViewPage view="calendar" /> },
+              { path: 'calendar', element: <CalendarPage /> },
               { path: 'activity', element: <EmptyViewPage view="activity" /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: '*', element: <Navigate to="/404" replace /> },
