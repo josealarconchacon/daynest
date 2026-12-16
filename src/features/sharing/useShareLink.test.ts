@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { joinUrl, useShareLink } from './useShareLink';
 
@@ -18,9 +18,12 @@ function setup(options?: { enabled?: boolean }) {
   return renderHook(() => useShareLink('ws1', options), { wrapper }).result;
 }
 
-const url = (token: string) => joinUrl(token);
+// A fixed app URL, so the tests don't depend on .env.local (CI has none).
+const APP_URL = 'https://daynest.test';
+const url = (token: string) => `${APP_URL}/join/${token}`;
 
 beforeEach(() => {
+  vi.stubEnv('VITE_APP_URL', APP_URL);
   rpc.mockClear();
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
@@ -29,10 +32,17 @@ beforeEach(() => {
   answers.revoke_share_link = { data: null, error: null };
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('joinUrl', () => {
   it('builds {APP_URL}/join/{token}, with or without a trailing slash', () => {
     expect(joinUrl('abc', 'https://daynest.com')).toBe('https://daynest.com/join/abc');
     expect(joinUrl('abc', 'https://daynest.com/')).toBe('https://daynest.com/join/abc');
+  });
+
+  it('uses this site’s address when VITE_APP_URL is not set', () => {
+    vi.stubEnv('VITE_APP_URL', '');
+    expect(joinUrl('abc')).toBe(`${window.location.origin}/join/abc`);
   });
 });
 

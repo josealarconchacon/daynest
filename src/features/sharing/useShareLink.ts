@@ -6,8 +6,14 @@ import { getSupabase } from '@/lib/supabase';
 /** The active link's token per workspace; null when sharing is off. */
 export const shareLinkKey = (workspaceId: string) => ['shareLink', workspaceId] as const;
 
-/** The address someone opens to join: `{APP_URL}/join/{token}`. */
-export function joinUrl(token: string, appUrl: string = import.meta.env.VITE_APP_URL): string {
+/**
+ * The address someone opens to join: `{APP_URL}/join/{token}`.
+ * Falls back to this site's own address when VITE_APP_URL isn't set (e.g. in CI).
+ */
+export function joinUrl(
+  token: string,
+  appUrl: string = import.meta.env.VITE_APP_URL || window.location.origin,
+): string {
   return `${appUrl.replace(/\/+$/, '')}/join/${token}`;
 }
 
