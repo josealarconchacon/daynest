@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import { useAuth } from '@/app/providers/authContext';
 import { useWorkspace } from '@/app/providers/workspaceContext';
+import { ShareButton } from '@/features/sharing/ShareButton';
 import { SearchBox } from '@/features/tasks/SearchBox';
 import { WorkspaceSwitcher } from '@/features/workspace/WorkspaceSwitcher';
 import { cn } from '@/lib/cn';
@@ -28,6 +29,8 @@ export function Topbar({ compact = false }: { compact?: boolean }) {
       <div className="ml-auto flex items-center gap-2">
         {/* Phones: icon that opens a bar over the whole top bar. */}
         {compact ? <SearchBox compact /> : null}
+        {/* Owner only (it hides itself for guests and other members). */}
+        <ShareButton compact={compact} />
         <Link
           to={`/w/${workspace.id}/settings`}
           aria-label="Your settings"
