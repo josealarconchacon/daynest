@@ -7,7 +7,7 @@ import { getLastView, getLastWorkspaceId, resolveWorkspaceId } from './lastLocat
 
 /** `/app` → last workspace + last view (§8.3.2, §8.3.16, D18). */
 export function AppRedirect() {
-  const { profile, profileLoading } = useAuth();
+  const { profile, profileLoading, isAnonymous } = useAuth();
   const workspaces = useMyWorkspaces();
 
   // Registered users: wait for the profile too, since it is the second fallback.
@@ -28,6 +28,7 @@ export function AppRedirect() {
     getLastWorkspaceId(),
     profile?.last_workspace_id ?? null,
   );
-  if (!id) return <Navigate to="/404" replace />;
+  // A guest with no workspace left: their link was turned off or replaced.
+  if (!id) return <Navigate to={isAnonymous ? '/revoked' : '/404'} replace />;
   return <Navigate to={getLastView(id) ?? `/w/${id}`} replace />;
 }

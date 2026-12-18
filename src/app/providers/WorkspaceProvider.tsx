@@ -10,7 +10,9 @@ import { profileQueryKey, useAuth } from './authContext';
 import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext';
 
 /**
- * validates membership for `:workspaceId`. Not a member (or the workspace doesn't exist)
+ * Validates membership for `:workspaceId`. Not a member (or the workspace doesn't exist)
+ * → /404. A guest who isn't (or is no longer) a member → /revoked: their link was turned
+ * off or replaced (§3.4).
  */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { workspaceId } = useParams();
@@ -20,6 +22,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const workspaces = useMyWorkspaces();
 
   const workspace = workspaces.data?.find((w) => w.id === workspaceId);
+  const { refetch } = workspaces;
+
+  // A save refused for lack of access (42501) usually means the link was revoked:
+  // re-check membership, so this page routes away instead of failing quietly.
+  useEffect(
+    () =>
+      queryClient.getMutationCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'error') return;
+        if ((event.action.error as { code?: string } | null)?.code === '42501') void refetch();
+      }),
+    [queryClient, refetch],
+  );
 
   // Remember the workspace (localStorage + profile, for other browsers) when it opens.
   useEffect(() => {
@@ -57,6 +71,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!value) return <Navigate to="/404" replace />;
+  if (!value) return <Navigate to={isAnonymous ? '/revoked' : '/404'} replace />;
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
