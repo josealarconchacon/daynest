@@ -44,8 +44,13 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
           sideOffset={6}
           className="z-50 w-[min(280px,calc(100vw-24px))] rounded-lg border border-border bg-surface p-1.5 shadow-menu"
         >
-          <Menu.Label className={label}>Your workspaces</Menu.Label>
-          {owned.map(renderItem)}
+          {/* Guests own no workspace. */}
+          {owned.length ? (
+            <>
+              <Menu.Label className={label}>Your workspaces</Menu.Label>
+              {owned.map(renderItem)}
+            </>
+          ) : null}
           <Menu.Label className={label}>Shared with you</Menu.Label>
           {shared.length ? (
             shared.map(renderItem)

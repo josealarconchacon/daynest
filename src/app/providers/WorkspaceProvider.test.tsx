@@ -1,0 +1,125 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRedirect } from '@/features/session/AppRedirect';
+import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
+import { WorkspaceProvider } from './WorkspaceProvider';
+
+let workspaces: { data?: MyWorkspace[]; isPending: boolean; isError: boolean; refetch: () => void };
+vi.mock('@/features/workspace/useMyWorkspaces', () => ({ useMyWorkspaces: () => workspaces }));
+
+let auth: { user: { id: string }; isAnonymous: boolean; profile: null; profileLoading: boolean };
+vi.mock('./authContext', () => ({
+  useAuth: () => auth,
+  profileQueryKey: (id: string) => ['profile', id],
+}));
+vi.mock('@/features/session/lastLocation', () => ({
+  setLastView: vi.fn(),
+  setLastWorkspaceId: vi.fn(),
+  getLastView: () => null,
+  getLastWorkspaceId: () => null,
+  resolveWorkspaceId: (list: MyWorkspace[]) => list[0]?.id ?? null,
+}));
+
+const mayas = {
+  id: 'ws-maya',
+  name: "Maya's workspace",
+  ownerId: 'u-maya',
+  role: 'editor',
+  kind: 'guest',
+  displayName: 'Gus',
+} as MyWorkspace;
+
+/** A save that the server refuses for lack of access. */
+function RefusedSave() {
+  const save = useMutation({
+    mutationFn: () =>
+      Promise.reject({ code: '42501', message: 'new row violates row-level security' }),
+  });
+  return (
+    <button type="button" onClick={() => save.mutate()}>
+      Save
+    </button>
+  );
+}
+
+function setup(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/app', element: <AppRedirect /> },
+      {
+        path: '/w/:workspaceId',
+        element: (
+          <WorkspaceProvider>
+            <p>Inside</p>
+            <RefusedSave />
+          </WorkspaceProvider>
+        ),
+      },
+      { path: '/revoked', element: <p>Revoked</p> },
+      { path: '/404', element: <p>Not found</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+const guest = () => ({
+  user: { id: 'u-gus' },
+  isAnonymous: true,
+  profile: null,
+  profileLoading: false,
+});
+const registered = () => ({ ...guest(), user: { id: 'u-sam' }, isAnonymous: false });
+
+beforeEach(() => {
+  workspaces = { data: [mayas], isPending: false, isError: false, refetch: vi.fn() };
+  auth = guest();
+});
+
+describe('WorkspaceProvider', () => {
+  it('a member gets in', () => {
+    setup('/w/ws-maya');
+    expect(screen.getByText('Inside')).toBeInTheDocument();
+  });
+
+  it('a guest who is no longer a member goes to /revoked', async () => {
+    workspaces.data = [];
+    setup('/w/ws-maya');
+    expect(await screen.findByText('Revoked')).toBeInTheDocument();
+  });
+
+  it('a registered user who isn’t a member gets the 404', async () => {
+    auth = registered();
+    workspaces.data = [];
+    setup('/w/ws-maya');
+    expect(await screen.findByText('Not found')).toBeInTheDocument();
+  });
+
+  it('a save refused for lack of access re-checks membership', async () => {
+    setup('/w/ws-maya');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(workspaces.refetch).toHaveBeenCalled());
+  });
+});
+
+describe('AppRedirect', () => {
+  it('a guest with no workspace left goes to /revoked', async () => {
+    workspaces.data = [];
+    setup('/app');
+    expect(await screen.findByText('Revoked')).toBeInTheDocument();
+  });
+
+  it('a registered user with no workspace gets the 404', async () => {
+    auth = registered();
+    workspaces.data = [];
+    setup('/app');
+    expect(await screen.findByText('Not found')).toBeInTheDocument();
+  });
+});
