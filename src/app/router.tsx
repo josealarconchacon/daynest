@@ -19,6 +19,7 @@ import { CategoryDialogsProvider } from '@/features/categories/CategoryDialogsPr
 import { ManageCategoriesPage } from '@/features/categories/ManageCategoriesPage';
 import { CategoryPage } from '@/features/categories/CategoryPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
+import { RevokedPage } from '@/features/sharing/RevokedPage';
 
 export const router = createBrowserRouter([
   {
@@ -73,6 +74,8 @@ export const router = createBrowserRouter([
       {
         element: <PublicLayout />,
         children: [
+          // A turned-off or replaced share link (public: guests may have no session).
+          { path: '/revoked', element: <RevokedPage /> },
           { path: '/404', element: <NotFoundPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
