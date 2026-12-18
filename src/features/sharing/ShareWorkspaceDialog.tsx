@@ -7,6 +7,7 @@ import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
+import { MembersList } from './MembersList';
 import { useShareLink } from './useShareLink';
 
 const COPIED_MS = 2000;
@@ -133,6 +134,8 @@ function ShareBody({ workspaceId }: { workspaceId: string }) {
       ) : (
         <p className="text-sm text-text-2">Link sharing is off. Only you can see this workspace.</p>
       )}
+
+      <MembersList workspaceId={workspaceId} linkUrl={link.url} />
     </div>
   );
 }
