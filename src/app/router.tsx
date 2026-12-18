@@ -19,6 +19,7 @@ import { CategoryDialogsProvider } from '@/features/categories/CategoryDialogsPr
 import { ManageCategoriesPage } from '@/features/categories/ManageCategoriesPage';
 import { CategoryPage } from '@/features/categories/CategoryPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
+import { JoinPage } from '@/features/sharing/JoinPage';
 import { RevokedPage } from '@/features/sharing/RevokedPage';
 
 export const router = createBrowserRouter([
@@ -39,6 +40,8 @@ export const router = createBrowserRouter([
           { path: '/forgot-password', element: <ForgotPasswordPage /> },
         ],
       },
+      // Share links: open to everyone (no session, a guest, or signed in); the page decides.
+      { path: '/join/:token', element: <JoinPage /> },
       // Recovery session from the emailed link, so it is not behind RedirectIfSignedIn.
       { path: '/reset-password', element: <ResetPasswordPage /> },
       {
