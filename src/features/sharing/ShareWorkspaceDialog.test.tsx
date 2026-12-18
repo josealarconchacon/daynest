@@ -19,6 +19,8 @@ const link = {
   revoke: vi.fn(),
 };
 vi.mock('./useShareLink', () => ({ useShareLink: () => link }));
+// The list has its own tests; here it only needs to be there.
+vi.mock('./MembersList', () => ({ MembersList: () => <p>People with access</p> }));
 
 let copied = true;
 vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(copied)) }));
