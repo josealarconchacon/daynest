@@ -67,6 +67,58 @@ export type Database = {
           },
         ]
       }
+      category_members: {
+        Row: {
+          category_id: string
+          display_name: string
+          id: string
+          joined_at: string
+          kind: Database["public"]["Enums"]["member_kind"]
+          last_seen_at: string
+          share_link_id: string | null
+          user_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          display_name: string
+          id?: string
+          joined_at?: string
+          kind: Database["public"]["Enums"]["member_kind"]
+          last_seen_at?: string
+          share_link_id?: string | null
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          display_name?: string
+          id?: string
+          joined_at?: string
+          kind?: Database["public"]["Enums"]["member_kind"]
+          last_seen_at?: string
+          share_link_id?: string | null
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_members_category_id_workspace_id_fkey"
+            columns: ["category_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "workspace_id"]
+          },
+          {
+            foreignKeyName: "category_members_share_link_id_fkey"
+            columns: ["share_link_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_share_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guest_sessions: {
         Row: {
           created_at: string
@@ -294,6 +346,7 @@ export type Database = {
       }
       workspace_share_links: {
         Row: {
+          category_id: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -305,6 +358,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -315,6 +369,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -325,6 +380,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "share_links_category_fkey"
+            columns: ["category_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "workspace_id"]
+          },
           {
             foreignKeyName: "workspace_share_links_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -364,14 +426,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_share_link: { Args: { p_workspace_id: string }; Returns: string }
+      create_share_link: { Args: { p_category_id: string }; Returns: string }
       delete_category: {
         Args: { p_category_id: string; p_mode: string }
         Returns: number
       }
-      get_share_link: { Args: { p_workspace_id: string }; Returns: string }
+      get_share_link: { Args: { p_category_id: string }; Returns: string }
+      has_category_access: { Args: { cat: string }; Returns: boolean }
+      has_shared_access: { Args: { ws: string }; Returns: boolean }
       is_workspace_member: { Args: { ws: string }; Returns: boolean }
       is_workspace_owner: { Args: { ws: string }; Returns: boolean }
+      join_category: { Args: { p_token: string }; Returns: string }
+      // Dropped by migration 0010; the join page moves to join_category in 5S-5.
       join_workspace: {
         Args: { p_display_name: string; p_token: string }
         Returns: string
@@ -380,13 +446,14 @@ export type Database = {
         Args: { uid: string; ws: string }
         Returns: string
       }
+      // Now returns { category_name, owner_name } (migration 0010); updated with the join page in 5S-5.
       peek_share_link: {
         Args: { p_token: string }
         Returns: {
           workspace_name: string
         }[]
       }
-      revoke_share_link: { Args: { p_workspace_id: string }; Returns: undefined }
+      revoke_share_link: { Args: { p_category_id: string }; Returns: undefined }
     }
     Enums: {
       member_kind: "registered" | "guest"

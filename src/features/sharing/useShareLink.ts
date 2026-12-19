@@ -3,8 +3,8 @@ import { toast } from 'sonner';
 import { GENERIC_ERROR, OFFLINE_ERROR, isNetworkError } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 
-/** The active link's token per workspace; null when sharing is off. */
-export const shareLinkKey = (workspaceId: string) => ['shareLink', workspaceId] as const;
+/** A category's active link token; null when its sharing is off. */
+export const shareLinkKey = (categoryId: string) => ['shareLink', categoryId] as const;
 
 /**
  * The address someone opens to join: `{APP_URL}/join/{token}`.
@@ -20,18 +20,18 @@ export function joinUrl(
 function shareErrorMessage(error: unknown): string {
   if (isNetworkError(error)) return OFFLINE_ERROR;
   const code = (error as { code?: string } | null)?.code;
-  if (code === '42501') return 'Only the workspace owner can change sharing.';
+  if (code === '42501') return 'Only the workspace owner can share this category.';
   return GENERIC_ERROR;
 }
 
 /**
- * The owner's share link: its URL, and turn on / replace / turn off.
- * Only the owner may call this (the server checks; pass `enabled: false` for others).
+ * A category's share link (§8.3.10, one link per category): its URL, and turn on /
+ * replace / turn off. Owner only (the server checks; pass `enabled: false` for others).
  */
-export function useShareLink(workspaceId: string, { enabled = true } = {}) {
+export function useShareLink(categoryId: string, { enabled = true } = {}) {
   const queryClient = useQueryClient();
-  const key = shareLinkKey(workspaceId);
-  const args = { p_workspace_id: workspaceId };
+  const key = shareLinkKey(categoryId);
+  const args = { p_category_id: categoryId };
 
   const link = useQuery({
     queryKey: key,

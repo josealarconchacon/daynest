@@ -15,7 +15,7 @@ function setup(options?: { enabled?: boolean }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
-  return renderHook(() => useShareLink('ws1', options), { wrapper }).result;
+  return renderHook(() => useShareLink('cat1', options), { wrapper }).result;
 }
 
 // A fixed app URL, so the tests don't depend on .env.local (CI has none).
@@ -52,7 +52,7 @@ describe('useShareLink', () => {
     await waitFor(() => expect(hook.current.isPending).toBe(false));
     expect(hook.current.isOn).toBe(false);
     expect(hook.current.url).toBeNull();
-    expect(rpc).toHaveBeenCalledWith('get_share_link', { p_workspace_id: 'ws1' });
+    expect(rpc).toHaveBeenCalledWith('get_share_link', { p_category_id: 'cat1' });
   });
 
   it('shows the active link as a join URL', async () => {
@@ -67,7 +67,7 @@ describe('useShareLink', () => {
     await waitFor(() => expect(hook.current.isPending).toBe(false));
     act(() => hook.current.enable());
     await waitFor(() => expect(hook.current.url).toBe(url('tok-new')));
-    expect(rpc).toHaveBeenCalledWith('create_share_link', { p_workspace_id: 'ws1' });
+    expect(rpc).toHaveBeenCalledWith('create_share_link', { p_category_id: 'cat1' });
     expect(toast).toHaveBeenCalledWith('Link sharing is on');
   });
 
@@ -86,7 +86,7 @@ describe('useShareLink', () => {
     await waitFor(() => expect(hook.current.isOn).toBe(true));
     act(() => hook.current.revoke());
     await waitFor(() => expect(hook.current.isOn).toBe(false));
-    expect(rpc).toHaveBeenCalledWith('revoke_share_link', { p_workspace_id: 'ws1' });
+    expect(rpc).toHaveBeenCalledWith('revoke_share_link', { p_category_id: 'cat1' });
     expect(toast).toHaveBeenCalledWith('Link revoked. People using it lost access.');
   });
 
@@ -97,7 +97,7 @@ describe('useShareLink', () => {
     await waitFor(() => expect(hook.current.isOn).toBe(true));
     act(() => hook.current.revoke());
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Only the workspace owner can change sharing.'),
+      expect(toast.error).toHaveBeenCalledWith('Only the workspace owner can share this category.'),
     );
     expect(hook.current.url).toBe(url('tok-1'));
   });
