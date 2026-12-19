@@ -11,20 +11,27 @@ import {
 const mine: WorkspaceChoice = { id: 'ws-mine', role: 'owner' };
 const shared: WorkspaceChoice = { id: 'ws-shared', role: 'editor' };
 
-describe('resolveWorkspaceId (§8.3.2)', () => {
-  it('prefers the workspace stored in this browser when still a member', () => {
-    expect(resolveWorkspaceId([mine, shared], 'ws-shared', 'ws-mine')).toBe('ws-shared');
+const mine2: WorkspaceChoice = { id: 'ws-mine-2', role: 'owner' };
+
+describe('resolveWorkspaceId (§8.3.2, home is your own workspace)', () => {
+  it('opens the owned workspace stored in this browser', () => {
+    expect(resolveWorkspaceId([mine, mine2, shared], 'ws-mine-2', 'ws-mine')).toBe('ws-mine-2');
   });
 
-  it('falls back to profile.last_workspace_id when the stored one is no longer accessible', () => {
-    expect(resolveWorkspaceId([mine, shared], 'ws-revoked', 'ws-shared')).toBe('ws-shared');
+  it('then the owned one on your profile', () => {
+    expect(resolveWorkspaceId([mine, mine2, shared], 'ws-revoked', 'ws-mine-2')).toBe('ws-mine-2');
+  });
+
+  it('never starts in a shared workspace when you own one, even if you opened it last', () => {
+    expect(resolveWorkspaceId([mine, shared], 'ws-shared', 'ws-shared')).toBe('ws-mine');
   });
 
   it('then the first owned workspace', () => {
     expect(resolveWorkspaceId([shared, mine], null, 'ws-gone')).toBe('ws-mine');
   });
 
-  it('then any workspace (a guest owns none)', () => {
+  it('only with no workspace of your own: the last shared one, else any', () => {
+    expect(resolveWorkspaceId([shared, { id: 'ws-b', role: 'editor' }], 'ws-b', null)).toBe('ws-b');
     expect(resolveWorkspaceId([shared], null, null)).toBe('ws-shared');
   });
 
