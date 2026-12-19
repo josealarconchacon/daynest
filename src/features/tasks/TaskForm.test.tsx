@@ -15,12 +15,14 @@ function setup({
   showStatus = false,
   onSubmit = vi.fn<(input: TaskInput) => Promise<void>>().mockResolvedValue(undefined),
   onCreateCategory,
+  requireCategory = false,
 }: {
   initial?: TaskFormValues;
   cats?: typeof categories;
   showStatus?: boolean;
   onSubmit?: (input: TaskInput) => Promise<void>;
   onCreateCategory?: (name: string) => Promise<string>;
+  requireCategory?: boolean;
 } = {}) {
   render(
     <TaskForm
@@ -31,6 +33,7 @@ function setup({
       onSubmit={onSubmit}
       onCancel={vi.fn()}
       onCreateCategory={onCreateCategory}
+      requireCategory={requireCategory}
     />,
   );
   return { user: userEvent.setup(), onSubmit };
@@ -137,6 +140,23 @@ describe('TaskForm (§8.3.3)', () => {
     expect(screen.getByLabelText('Title')).toHaveValue('Buy milk');
     expect(screen.getByLabelText('Description (optional)')).toHaveValue('2%');
     expect(screen.getByRole('button', { name: 'Create task' })).toBeEnabled();
+  });
+
+  describe('in a workspace shared with you (requireCategory)', () => {
+    it('offers only the shared categories, no "No category"', () => {
+      setup({ requireCategory: true, initial: emptyTaskForm({ categoryId: 'c1' }) });
+      const options = screen.getAllByRole('option').map((o) => o.textContent);
+      expect(options).toEqual(['Home', 'Work']);
+      expect(screen.getByLabelText('Category')).toHaveValue('c1');
+    });
+
+    it('asks for a category when none is picked', async () => {
+      const { user, onSubmit } = setup({ requireCategory: true });
+      await user.type(screen.getByLabelText('Title'), 'Buy milk');
+      await submit(user);
+      expect(screen.getByText('Pick a category.')).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
   });
 
   describe('New category (inline)', () => {

@@ -32,6 +32,7 @@ export function TaskForm({
   onSubmit,
   onCancel,
   onCreateCategory,
+  requireCategory = false,
 }: {
   initial: TaskFormValues;
   /** The workspace's categories, for the picker. */
@@ -43,6 +44,8 @@ export function TaskForm({
   onCancel: () => void;
   /** Creates a category from its name and resolves to its id. Shows "New category" when set. */
   onCreateCategory?: (name: string) => Promise<string>;
+  /** In a workspace shared with you, every task must be in a shared category: no "No category". */
+  requireCategory?: boolean;
 }) {
   const [values, setValues] = useState<TaskFormValues>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -69,6 +72,8 @@ export function TaskForm({
     // The chosen category may have been deleted while the form was open.
     if (values.categoryId && !categories.some((c) => c.id === values.categoryId)) {
       next.categoryId = 'That category no longer exists. Pick another one.';
+    } else if (requireCategory && !values.categoryId) {
+      next.categoryId = 'Pick a category.';
     }
 
     setErrors(next);
@@ -120,7 +125,7 @@ export function TaskForm({
               onChange={(e) => set('categoryId', e.target.value || null)}
               error={errors.categoryId}
             >
-              <option value="">No category</option>
+              {requireCategory ? null : <option value="">No category</option>}
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

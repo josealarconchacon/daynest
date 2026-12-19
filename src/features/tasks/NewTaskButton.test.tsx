@@ -20,9 +20,9 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
 const workspace = { id: 'ws1', name: "Maya's workspace" } as MyWorkspace;
 
-function setup(props: Parameters<typeof NewTaskButton>[0] = {}) {
+function setup(props: Parameters<typeof NewTaskButton>[0] = {}, isOwner = true) {
   render(
-    <WorkspaceContext.Provider value={{ workspace, isOwner: true }}>
+    <WorkspaceContext.Provider value={{ workspace, isOwner }}>
       <NewTaskButton {...props} />
     </WorkspaceContext.Provider>,
   );
@@ -108,5 +108,26 @@ describe('NewTaskButton (§8.3.3)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create task' }));
     expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'c2' }));
+  });
+
+  describe('in a workspace shared with you', () => {
+    it('starts in the first shared category, with no "No category" and no New category', async () => {
+      const user = setup({}, false);
+      await user.click(screen.getByRole('button', { name: 'New task' }));
+      expect(screen.getByLabelText('Category')).toHaveValue('c1');
+      expect(screen.queryByRole('option', { name: 'No category' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New category' })).toBeNull();
+    });
+
+    it('creates the task in that category', async () => {
+      mutateAsync.mockResolvedValue({ id: 't1' });
+      const user = setup({}, false);
+      await user.click(screen.getByRole('button', { name: 'New task' }));
+      await user.type(screen.getByLabelText('Title'), 'Buy milk');
+      await user.click(screen.getByRole('button', { name: 'Create task' }));
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Buy milk', categoryId: 'c1' }),
+      );
+    });
   });
 });

@@ -27,7 +27,7 @@ export function NewTaskButton({
   className?: string;
 }) {
   const showText = !iconOnly && !fab;
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const createTask = useCreateTask(workspace.id);
   const createCategory = useCreateCategory(workspace.id);
@@ -54,8 +54,14 @@ export function NewTaskButton({
       <ResponsiveDialog open={open} onOpenChange={setOpen} title="New task" maxWidth={540}>
         {open ? (
           <TaskForm
-            initial={emptyTaskForm(defaults)}
+            // In a shared workspace a task must go in a shared category: start with the first.
+            initial={emptyTaskForm(
+              isOwner
+                ? defaults
+                : { ...defaults, categoryId: defaults?.categoryId ?? categories[0]?.id },
+            )}
             categories={categories}
+            requireCategory={!isOwner}
             submitLabel="Create task"
             onCancel={() => setOpen(false)}
             onSubmit={async (input) => {
@@ -63,16 +69,21 @@ export function NewTaskButton({
               toast('Task created');
               setOpen(false);
             }}
-            onCreateCategory={async (name) => {
-              // Name only; color and icon can be changed on the Categories page.
-              const category = await createCategory.mutateAsync({
-                name,
-                description: '',
-                color: DEFAULT_CATEGORY_COLOR,
-                icon: null,
-              });
-              return category.id;
-            }}
+            // Only the owner can create categories.
+            onCreateCategory={
+              isOwner
+                ? async (name) => {
+                    // Name only; color and icon can be changed on the Categories page.
+                    const category = await createCategory.mutateAsync({
+                      name,
+                      description: '',
+                      color: DEFAULT_CATEGORY_COLOR,
+                      icon: null,
+                    });
+                    return category.id;
+                  }
+                : undefined
+            }
           />
         ) : null}
       </ResponsiveDialog>
