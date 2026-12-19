@@ -44,10 +44,10 @@ const task = (title: string, patch: Partial<Task> = {}): Partial<Task> => ({
 });
 
 /** `search` is the URL's query, e.g. '?priority=high'. */
-function setup(view: Parameters<typeof TaskViewPage>[0]['view'], search = '') {
+function setup(view: Parameters<typeof TaskViewPage>[0]['view'], search = '', isOwner = true) {
   const page = () => (
     <MemoryRouter initialEntries={[`/w/ws1/${view}${search}`]}>
-      <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
+      <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner }}>
         <TaskViewPage view={view} />
       </WorkspaceContext.Provider>
     </MemoryRouter>
@@ -194,7 +194,14 @@ describe('TaskViewPage (§3.5)', () => {
       setup('today');
       const user = userEvent.setup();
       await user.type(screen.getByRole('textbox', { name: 'Add a task' }), 'Water plants{Enter}');
-      expect(quickAdd.add).toHaveBeenCalledWith('Water plants', '2026-12-05');
+      expect(quickAdd.add).toHaveBeenCalledWith('Water plants', '2026-12-05', null);
+    });
+
+    it('in a workspace shared with you, adds it to the first shared category', async () => {
+      setup('today', '', false);
+      const user = userEvent.setup();
+      await user.type(screen.getByRole('textbox', { name: 'Add a task' }), 'Water plants{Enter}');
+      expect(quickAdd.add).toHaveBeenCalledWith('Water plants', '2026-12-05', 'c1');
     });
 
     it('lists rows not saved yet, marked as such', () => {

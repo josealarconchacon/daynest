@@ -145,4 +145,15 @@ describe('useQuickAdd (§8.3.3, D23)', () => {
     // TanStack tells subscribers about cache changes on the next tick, hence waitFor.
     await waitFor(() => expect(result.current.unsaved).toHaveLength(0));
   });
+
+  it('puts the task in a category when given one (workspaces shared with you)', async () => {
+    single.mockResolvedValueOnce({ data: saved({ category_id: 'c1' }), error: null });
+    const { result } = setup();
+    act(() => result.current.add('Buy milk', '2026-12-05', 'c1'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'insert')).toBe(true));
+    expect(calls.findLast((c) => c.method === 'insert')?.args[0]).toMatchObject({
+      category_id: 'c1',
+      title: 'Buy milk',
+    });
+  });
 });

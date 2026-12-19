@@ -122,7 +122,7 @@ export type TaskView = keyof typeof VIEWS;
 /** Today, Upcoming, Overdue, Completed, All tasks and Search: one page, six configs. */
 export function TaskViewPage({ view }: { view: TaskView }) {
   const config: ViewConfig = VIEWS[view];
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const tasks = useTasks(workspace.id);
   const toggleTask = useToggleTask(workspace.id);
   const [editing, setEditing] = useState<Task | null>(null);
@@ -171,7 +171,14 @@ export function TaskViewPage({ view }: { view: TaskView }) {
         {config.title}
       </h1>
 
-      {config.quickAdd ? <QuickAdd onAdd={(title) => quickAdd.add(title, today)} /> : null}
+      {config.quickAdd ? (
+        <QuickAdd
+          // In a workspace shared with you, tasks go in the first shared category.
+          onAdd={(title) =>
+            quickAdd.add(title, today, isOwner ? null : (categories[0]?.id ?? null))
+          }
+        />
+      ) : null}
 
       {viewCount > 0 ? (
         <TaskFilters
