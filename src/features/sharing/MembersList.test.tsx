@@ -5,20 +5,25 @@ import { MembersList } from './MembersList';
 
 let rows: unknown[];
 let failed = false;
+const eq = vi.fn();
 const query = {
   select: () => query,
-  eq: () => query,
+  eq: (...args: unknown[]) => {
+    eq(...args);
+    return query;
+  },
   order: () =>
     Promise.resolve(failed ? { data: null, error: { message: 'x' } } : { data: rows, error: null }),
 };
-vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ from: () => query }) }));
-vi.mock('@/app/providers/authContext', () => ({ useAuth: () => ({ user: { id: 'u-maya' } }) }));
+const from = vi.fn(() => query);
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ from }) }));
+vi.mock('@/app/providers/authContext', () => ({
+  useAuth: () => ({ profile: { display_name: 'Maya Lopez' } }),
+}));
 
 const row = (user_id: string, display_name: string, patch: Record<string, unknown> = {}) => ({
   user_id,
   display_name,
-  role: 'editor',
-  kind: 'guest',
   joined_at: '2026-12-05T10:00:00Z',
   link: { revoked_at: null },
   ...patch,
@@ -29,49 +34,46 @@ function setup() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MembersList workspaceId="ws1" linkUrl="https://daynest.test/join/tok" />
+      <MembersList categoryId="cat1" linkUrl="https://daynest.test/join/tok" />
     </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   failed = false;
-  rows = [row('u-maya', 'Maya Lopez', { role: 'owner', kind: 'registered', link: null })];
+  rows = [];
+  from.mockClear();
+  eq.mockClear();
 });
 
 describe('MembersList', () => {
-  it('lists the owner first, then who joined, with guest or account and the join date', async () => {
+  it('lists you as owner first, then who joined this category, with the date', async () => {
     rows = [
-      row('u-gus', 'Gus'),
-      row('u-maya', 'Maya Lopez', { role: 'owner', kind: 'registered', link: null }),
-      row('u-sam', 'Sam Reed', { kind: 'registered', joined_at: '2026-12-08T10:00:00Z' }),
+      row('u-sam', 'Sam Reed'),
+      row('u-ann', 'Ann Lee', { joined_at: '2026-12-08T10:00:00Z' }),
     ];
     setup();
     const list = await screen.findByRole('region', { name: 'People with access (3)' });
-    const items = within(list)
-      .getAllByRole('listitem')
-      .map((li) => li.textContent);
     // Each row starts with the avatar's initials.
-    expect(items).toEqual([
-      'MLMaya Lopez (you)Owner',
-      'GGusGuest · joined Dec 5',
-      'SRSam ReedHas an account · joined Dec 8',
-    ]);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['MLMaya Lopez (you)Owner', 'SRSam ReedJoined Dec 5', 'ALAnn LeeJoined Dec 8']);
+    expect(from).toHaveBeenCalledWith('category_members');
+    expect(eq).toHaveBeenCalledWith('category_id', 'cat1');
   });
 
   it('leaves out people whose link was turned off or replaced', async () => {
-    rows = [
-      row('u-maya', 'Maya Lopez', { role: 'owner', kind: 'registered', link: null }),
-      row('u-gus', 'Gus', { link: { revoked_at: '2026-12-06T10:00:00Z' } }),
-    ];
+    rows = [row('u-sam', 'Sam Reed', { link: { revoked_at: '2026-12-06T10:00:00Z' } })];
     setup();
     expect(
       await screen.findByRole('region', { name: 'People with access (1)' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Gus')).toBeNull();
+    expect(screen.queryByText('Sam Reed')).toBeNull();
   });
 
-  it('says so when only the owner has access', async () => {
+  it('says so when nobody has joined yet', async () => {
     setup();
     expect(await screen.findByText(/Only you so far/)).toBeInTheDocument();
   });
