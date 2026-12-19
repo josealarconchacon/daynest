@@ -20,6 +20,9 @@ export function SignInPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const sessionEnded = params.get('reason') === 'ended';
+  // Keeps `next` (e.g. a share link) when switching to sign-up.
+  const next = params.get('next');
+  const signUpTo = next ? `/signup?next=${encodeURIComponent(next)}` : '/signup';
   const set = (key: keyof Values) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [key]: e.target.value }));
 
@@ -54,7 +57,7 @@ export function SignInPage() {
       footer={
         <>
           New to Daynest?{' '}
-          <Link to="/signup" className={textLink}>
+          <Link to={signUpTo} className={textLink}>
             Create an account
           </Link>
         </>
