@@ -11,6 +11,8 @@ export interface QuickAddVars {
   id: string;
   title: string;
   dueDate: IsoDate;
+  /** Needed in a workspace shared with you, where every task is in a shared category. */
+  categoryId?: string | null;
   /** When it was typed, so the row keeps its place while saving. */
   createdAt: string;
 }
@@ -39,7 +41,7 @@ function draftTask(workspaceId: string, vars: QuickAddVars): Task {
   return {
     id: vars.id,
     workspace_id: workspaceId,
-    category_id: null,
+    category_id: vars.categoryId ?? null,
     title: vars.title,
     description: '',
     due_date: vars.dueDate,
@@ -69,6 +71,7 @@ export function useQuickAdd(workspaceId: string) {
         .insert({
           id: vars.id,
           workspace_id: workspaceId,
+          category_id: vars.categoryId ?? null,
           title: vars.title,
           due_date: vars.dueDate,
         })
@@ -109,12 +112,18 @@ export function useQuickAdd(workspaceId: string) {
   );
 
   const add = useCallback(
-    (title: string, dueDate: IsoDate) => {
+    (title: string, dueDate: IsoDate, categoryId: string | null = null) => {
       // gcTime is Infinity, so clear out finished adds; their rows are in the task list now.
       const cache = queryClient.getMutationCache();
       const done = cache.findAll({ mutationKey: quickAddKey(workspaceId), status: 'success' });
       done.forEach((m) => cache.remove(m));
-      mutate({ id: crypto.randomUUID(), title, dueDate, createdAt: new Date().toISOString() });
+      mutate({
+        id: crypto.randomUUID(),
+        title,
+        dueDate,
+        categoryId,
+        createdAt: new Date().toISOString(),
+      });
     },
     [queryClient, workspaceId, mutate],
   );
