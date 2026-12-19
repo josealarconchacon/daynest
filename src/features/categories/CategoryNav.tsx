@@ -15,9 +15,12 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-accent-soft text-accent-ink' : 'text-text-2 hover:bg-hover hover:text-text',
   );
 
-/** sidebar "Categories" section: user-created categories only, with a + button. */
+/**
+ * Sidebar "Categories" section: user-created categories, with a + button for the owner.
+ * In a workspace shared with you it lists only the shared categories, and has no +.
+ */
 export function CategoryNav() {
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const { openCreate } = useCategoryDialogs();
   const { data: categories, isPending, isError } = useCategories(workspace.id);
 
@@ -27,15 +30,17 @@ export function CategoryNav() {
         <h2 id="sidebar-categories" className={sectionLabel}>
           Categories
         </h2>
-        <button
-          type="button"
-          onClick={openCreate}
-          aria-label="Create category"
-          title="Create category"
-          className="grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <Plus aria-hidden className="size-4" />
-        </button>
+        {isOwner ? (
+          <button
+            type="button"
+            onClick={openCreate}
+            aria-label="Create category"
+            title="Create category"
+            className="grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Plus aria-hidden className="size-4" />
+          </button>
+        ) : null}
       </div>
 
       {isPending ? null : isError ? (
