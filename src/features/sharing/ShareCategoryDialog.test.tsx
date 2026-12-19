@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { WorkspaceContext } from '@/app/providers/workspaceContext';
 import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
-import { ShareWorkspaceDialog } from './ShareWorkspaceDialog';
+import { ShareCategoryDialog } from './ShareCategoryDialog';
 
 const URL_ = 'https://daynest.test/join/tok-1';
 const link = {
@@ -33,7 +33,7 @@ function setup() {
     <WorkspaceContext.Provider
       value={{ workspace: { id: 'ws1', name: "Maya's workspace" } as MyWorkspace, isOwner: true }}
     >
-      <ShareWorkspaceDialog open onOpenChange={vi.fn()} />
+      <ShareCategoryDialog category={{ id: 'cat1', name: 'Home' }} open onOpenChange={vi.fn()} />
     </WorkspaceContext.Provider>,
   );
   return userEvent.setup();
@@ -58,12 +58,12 @@ beforeEach(() => {
   breakpoint = 'desktop';
 });
 
-describe('ShareWorkspaceDialog', () => {
-  it('is titled with the workspace and starts off', () => {
+describe('ShareCategoryDialog', () => {
+  it('is titled with the category and starts off', () => {
     setup();
-    expect(screen.getByRole('dialog', { name: "Share Maya's workspace" })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Share Home' })).toBeInTheDocument();
     expect(sharingSwitch()).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText(/Link sharing is off/)).toBeInTheDocument();
+    expect(screen.getByText('Sharing is off. Only you can see this category.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Share link')).toBeNull();
   });
 
