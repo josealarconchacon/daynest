@@ -50,7 +50,7 @@ const task = (
   ...patch,
 });
 
-function setup(path = '/w/ws1/c/c1') {
+function setup(path = '/w/ws1/c/c1', isOwner = true) {
   const dialogs = { openCreate: vi.fn(), openEdit: vi.fn(), openDelete: vi.fn() };
 
   const router = createMemoryRouter(
@@ -62,7 +62,7 @@ function setup(path = '/w/ws1/c/c1') {
   );
 
   render(
-    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
+    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner }}>
       <CategoryDialogsContext.Provider value={dialogs}>
         <RouterProvider router={router} />
       </CategoryDialogsContext.Provider>
@@ -141,5 +141,19 @@ describe('CategoryPage', () => {
 
     act(() => vi.advanceTimersByTime(31_000));
     expect(screen.getByText('Yesterday')).toHaveClass('text-danger');
+  });
+
+  it('the owner can edit or delete the category', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete category' })).toBeInTheDocument();
+  });
+
+  it('in a workspace shared with you: tasks yes, but no Edit or Delete for the category', () => {
+    setup('/w/ws1/c/c1', false);
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.getByText('Laundry')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete category' })).toBeNull();
   });
 });
