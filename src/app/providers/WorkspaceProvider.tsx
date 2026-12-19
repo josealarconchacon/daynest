@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from '@/lib/supabase';
 import { useMyWorkspaces } from '@/features/workspace/useMyWorkspaces';
 import { setLastView, setLastWorkspaceId } from '@/features/session/lastLocation';
@@ -10,9 +10,9 @@ import { profileQueryKey, useAuth } from './authContext';
 import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext';
 
 /**
- * Validates membership for `:workspaceId`. Not a member (or the workspace doesn't exist)
- * → /404. A guest who isn't (or is no longer) a member → /revoked: their link was turned
- * off or replaced (§3.4).
+ * Validates access to `:workspaceId`: your own workspace, or one where a category was
+ * shared with you. Someone whose shared link was turned off or replaced → /revoked (§3.4);
+ * anyone else without access (or a workspace that doesn't exist) → /404.
  */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { workspaceId } = useParams();
@@ -23,6 +23,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const workspace = workspaces.data?.find((w) => w.id === workspaceId);
   const { refetch } = workspaces;
+
+  // No access: did they join a category here before? Then their link stopped working.
+  const hadSharedAccess = useQuery({
+    queryKey: ['hadSharedAccess', workspaceId, user?.id],
+    enabled: workspaces.isSuccess && !workspace && !!user && !!workspaceId,
+    queryFn: async () => {
+      const { count, error } = await getSupabase()
+        .from('category_members')
+        .select('id', { count: 'exact', head: true })
+        .eq('workspace_id', workspaceId ?? '')
+        .eq('user_id', user?.id ?? '');
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+  });
 
   // A save refused for lack of access (42501) usually means the link was revoked:
   // re-check membership, so this page routes away instead of failing quietly.
@@ -71,6 +86,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!value) return <Navigate to={isAnonymous ? '/revoked' : '/404'} replace />;
+  if (!value) {
+    if (isAnonymous) return <Navigate to="/revoked" replace />;
+    if (hadSharedAccess.isPending) return <AppShellSkeleton />;
+    return <Navigate to={hadSharedAccess.data ? '/revoked' : '/404'} replace />;
+  }
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
