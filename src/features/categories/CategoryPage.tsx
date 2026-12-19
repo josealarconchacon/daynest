@@ -20,7 +20,7 @@ import { useCategories } from './useCategories';
 /** One category's tasks (§3.5 "Category"). New tasks here are filed under it. */
 export function CategoryPage() {
   const { categoryId } = useParams();
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const { data: categories, isPending, isError, refetch } = useCategories(workspace.id);
   const { openEdit, openDelete } = useCategoryDialogs();
   const tasks = useTasks(workspace.id);
@@ -65,21 +65,26 @@ export function CategoryPage() {
           </h1>
           {category.description ? <p className="mt-1 text-text-2">{category.description}</p> : null}
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<Pencil className="size-4" />}
-          onClick={() => openEdit(category.id)}
-        >
-          Edit
-        </Button>
-        <IconButton
-          aria-label="Delete category"
-          onClick={() => openDelete(category.id)}
-          className="-my-1.5 hover:bg-danger-soft hover:text-danger lg:my-0"
-        >
-          <Trash2 aria-hidden className="size-4" />
-        </IconButton>
+        {/* Only the owner can change or delete a category (also enforced by the server). */}
+        {isOwner ? (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Pencil className="size-4" />}
+              onClick={() => openEdit(category.id)}
+            >
+              Edit
+            </Button>
+            <IconButton
+              aria-label="Delete category"
+              onClick={() => openDelete(category.id)}
+              className="-my-1.5 hover:bg-danger-soft hover:text-danger lg:my-0"
+            >
+              <Trash2 aria-hidden className="size-4" />
+            </IconButton>
+          </>
+        ) : null}
       </header>
 
       {inCategory.length > 0 ? (
