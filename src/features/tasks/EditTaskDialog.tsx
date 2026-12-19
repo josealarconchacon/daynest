@@ -19,7 +19,7 @@ import {
 import type { Task } from './useTasks';
 
 export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const { data: categories = [] } = useCategories(workspace.id);
   const updateTask = useUpdateTask(workspace.id);
   const deleteTask = useDeleteTask(workspace.id);
@@ -65,21 +65,28 @@ export function EditTaskDialog({ task, onClose }: { task: Task; onClose: () => v
           key={base.version}
           initial={taskToForm(base)}
           categories={categories}
+          // In a workspace shared with you, a task can't leave the shared categories.
+          requireCategory={!isOwner}
           showStatus
           submitLabel="Save changes"
           onCancel={onClose}
           // Errors that reach TaskForm (offline, other) show inline.
           onSubmit={(input) => save(base, input)}
-          onCreateCategory={async (name) => {
-            // Name only; color and icon can be changed on the Categories page.
-            const category = await createCategory.mutateAsync({
-              name,
-              description: '',
-              color: DEFAULT_CATEGORY_COLOR,
-              icon: null,
-            });
-            return category.id;
-          }}
+          // Only the owner can create categories.
+          onCreateCategory={
+            isOwner
+              ? async (name) => {
+                  // Name only; color and icon can be changed on the Categories page.
+                  const category = await createCategory.mutateAsync({
+                    name,
+                    description: '',
+                    color: DEFAULT_CATEGORY_COLOR,
+                    icon: null,
+                  });
+                  return category.id;
+                }
+              : undefined
+          }
         />
 
         {}
