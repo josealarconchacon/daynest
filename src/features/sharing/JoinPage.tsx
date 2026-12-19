@@ -1,165 +1,95 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Skeleton } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
+import { AuthCard } from '@/features/auth/AuthCard';
 import { GENERIC_ERROR, isNetworkError } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
-import { GuestNameForm } from './GuestNameForm';
-import { TurnstileWidget } from './TurnstileWidget';
+import { cn } from '@/lib/cn';
 import { usePeekShareLink } from './usePeekShareLink';
 
-const RETRY_ERROR = 'Please try again.';
-const OFFLINE = "You're offline. Check your connection and try again.";
+// Links that look like the large buttons.
+const linkButton =
+  'inline-flex h-12 items-center justify-center rounded-sm text-[15px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-const message = (err: unknown) => (isNetworkError(err) ? OFFLINE : GENERIC_ERROR);
-
-/** The link was turned off or replaced (between the peek and the join). */
+/** The link was turned off or replaced (between the check and the join). */
 class LinkGoneError extends Error {}
 
-async function joinWorkspace(token: string, name: string): Promise<string> {
-  const { data, error } = await getSupabase().rpc('join_workspace', {
-    p_token: token,
-    p_display_name: name,
-  });
+/** Joins the link's category; returns where it lives so the app can open it. */
+async function joinCategory(token: string): Promise<{ workspaceId: string; categoryId: string }> {
+  const supabase = getSupabase();
+  const { data: categoryId, error } = await supabase.rpc('join_category', { p_token: token });
   if (error?.code === 'P0002') throw new LinkGoneError();
   if (error) throw error;
-  return data;
+  const { data: category, error: readError } = await supabase
+    .from('categories')
+    .select('workspace_id')
+    .eq('id', categoryId)
+    .single();
+  if (readError) throw readError;
+  return { workspaceId: category.workspace_id, categoryId };
 }
 
-/** A returning guest's name from their earlier visit, if any. */
-async function previousGuestName(userId: string): Promise<string | null> {
-  const { data } = await getSupabase()
-    .from('guest_sessions')
-    .select('display_name')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return data?.display_name ?? null;
-}
-
+/**
+ * /join/:token (§8.3.11, accounts only). Checks the link, then:
+ * - signed in with an account → joins and opens the category in the owner's workspace;
+ * - otherwise → "Maya shared Home with you" with Create account / Sign in, which come back here.
+ * The workspace URL replaces this one, so the token leaves the address bar.
+ */
 export function JoinPage() {
   const { token = '' } = useParams();
-  const { status, user, isAnonymous, profile, profileLoading } = useAuth();
+  const { status, isAnonymous } = useAuth();
   const peek = usePeekShareLink(token);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-
   const [gone, setGone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  // Shown when joining straight away fails for another reason.
-  const [autoError, setAutoError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [initialName, setInitialName] = useState('');
-  // Bot-check token (single use) and a key to remount the widget for a fresh one.
-  const [captcha, setCaptcha] = useState<string | null>(null);
-  const [captchaKey, setCaptchaKey] = useState(0);
-  const pendingName = useRef<string | null>(null);
-  const autoTried = useRef(false);
-  // True while this page signs a new guest in, so the session that appears isn't auto-joined.
-  const signingIn = useRef(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  // Bumped by Try again; each attempt joins once (StrictMode runs effects twice).
+  const [attempt, setAttempt] = useState(0);
+  const joinedFor = useRef<number | null>(null);
 
-  const finish = useCallback(
-    async (name: string) => {
-      const workspaceId = await joinWorkspace(token, name);
-      // Their workspace list now includes this one.
-      await queryClient.invalidateQueries({ queryKey: ['workspaces'] });
-      navigate(`/w/${workspaceId}`, { replace: true });
-    },
-    [token, queryClient, navigate],
-  );
+  const hasAccount = status === 'signedIn' && !isAnonymous;
 
-  // Signed in already (account or returning guest): join without asking.
   useEffect(() => {
-    if (!peek.data || status !== 'signedIn' || !user || autoTried.current || signingIn.current) {
-      return;
-    }
-    if (!isAnonymous && profileLoading) return;
-    autoTried.current = true;
-
+    if (!peek.data || !hasAccount || joinedFor.current === attempt) return;
+    joinedFor.current = attempt;
     void (async () => {
       try {
-        const name = isAnonymous
-          ? await previousGuestName(user.id)
-          : (profile?.display_name ?? user.email?.split('@')[0] ?? '').slice(0, 30);
-        if (!name) {
-          setShowForm(true);
-          return;
-        }
-        await finish(name);
+        const { workspaceId, categoryId } = await joinCategory(token);
+        // Their workspace list now includes the owner's workspace.
+        await queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+        navigate(`/w/${workspaceId}/c/${categoryId}`, { replace: true });
       } catch (err) {
-        if (err instanceof LinkGoneError) setGone(true);
-        else setAutoError(message(err));
+        if (err instanceof LinkGoneError) return setGone(true);
+        setJoinError(
+          isNetworkError(err)
+            ? "You're offline. Check your connection and try again."
+            : GENERIC_ERROR,
+        );
       }
     })();
-  }, [peek.data, status, user, isAnonymous, profile, profileLoading, finish]);
-
-  async function join(name: string, captchaToken: string | null) {
-    setBusy(true);
-    setFormError(null);
-    try {
-      // A guest session left from an earlier try can join without a new sign-in.
-      if (!user) {
-        signingIn.current = true;
-        const { error } = await getSupabase().auth.signInAnonymously({
-          options: { captchaToken: captchaToken ?? undefined },
-        });
-        if (error) throw error;
-      }
-      await finish(name);
-    } catch (err) {
-      if (err instanceof LinkGoneError) return setGone(true);
-      setFormError(isNetworkError(err) ? OFFLINE : RETRY_ERROR);
-      // The bot-check token is used up: get a new one.
-      setCaptcha(null);
-      setCaptchaKey((k) => k + 1);
-      setBusy(false);
-    }
-  }
-
-  function submit(name: string) {
-    setInitialName(name);
-    // Keep the form up while signing in (the new session must not swap it for a spinner).
-    setShowForm(true);
-    if (user || captcha) return void join(name, captcha);
-    // The invisible check hasn't finished yet: join as soon as it does.
-    pendingName.current = name;
-    setBusy(true);
-  }
-
-  function onCaptcha(value: string) {
-    setCaptcha(value);
-    const name = pendingName.current;
-    if (name) {
-      pendingName.current = null;
-      void join(name, value);
-    }
-  }
+  }, [peek.data, hasAccount, token, queryClient, navigate, attempt]);
 
   if (gone || peek.data === null) return <Navigate to="/revoked" replace />;
-  if (peek.isError) {
-    return (
-      <Centered>
-        <LoadError message="We couldn't check this link." onRetry={() => void peek.refetch()} />
-      </Centered>
-    );
-  }
-  if (autoError) {
+  if (peek.isError || joinError) {
     return (
       <Centered>
         <LoadError
-          message={autoError}
+          message={joinError ?? "We couldn't check this link."}
           onRetry={() => {
-            setAutoError(null);
-            autoTried.current = false;
+            if (joinError) {
+              setJoinError(null);
+              setAttempt((n) => n + 1);
+            } else {
+              void peek.refetch();
+            }
           }}
         />
       </Centered>
     );
   }
-
-  const asksName = peek.data && status === 'signedOut' ? true : showForm;
-  if (!peek.data || status === 'loading' || !asksName) {
+  if (!peek.data || status === 'loading' || hasAccount) {
     return (
       <Centered>
         <Skeleton rows={2} />
@@ -167,32 +97,29 @@ export function JoinPage() {
     );
   }
 
+  // Signed out (or an old guest session): an account is needed to join.
+  const next = encodeURIComponent(`/join/${token}`);
+  const { ownerName, categoryName } = peek.data;
   return (
-    <>
-      <GuestNameForm
-        workspaceName={peek.data}
-        initialName={initialName}
-        submitting={busy}
-        error={formError}
-        signInTo={`/signin?next=${encodeURIComponent(`/join/${token}`)}`}
-        onSubmit={submit}
-      />
-      {/* Only needed to create a new guest session. */}
-      {!user ? (
-        <div className="mx-auto -mt-6 w-full max-w-[420px] px-4">
-          <TurnstileWidget
-            key={captchaKey}
-            onToken={onCaptcha}
-            onExpire={() => setCaptcha(null)}
-            onError={() => {
-              pendingName.current = null;
-              setBusy(false);
-              setFormError(RETRY_ERROR);
-            }}
-          />
-        </div>
-      ) : null}
-    </>
+    <AuthCard
+      title={`${ownerName} shared ${categoryName} with you`}
+      subtitle={`Create a free account or sign in to open it. You'll see ${categoryName}'s tasks and can add and edit them.`}
+    >
+      <div className="flex flex-col gap-3">
+        <Link
+          to={`/signup?next=${next}`}
+          className={cn(linkButton, 'bg-accent text-white hover:bg-accent-hover')}
+        >
+          Create account
+        </Link>
+        <Link
+          to={`/signin?next=${next}`}
+          className={cn(linkButton, 'border border-border-strong bg-surface hover:bg-hover')}
+        >
+          Sign in
+        </Link>
+      </div>
+    </AuthCard>
   );
 }
 
