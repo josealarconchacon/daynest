@@ -41,8 +41,10 @@ export interface WorkspaceChoice {
 }
 
 /**
- * `/app` resolves to localStorage's last workspace if still a member → else
- * profiles.last_workspace_id → else the first owned workspace → else any workspace.
+ * Where `/app` opens. Home is always a workspace you own (Slack-style): a shared
+ * workspace is somewhere you switch to, not where the app starts.
+ * Your last owned workspace (this browser, then your profile) → your first owned one →
+ * only if you own none: the last shared one you opened → any.
  */
 export function resolveWorkspaceId(
   workspaces: readonly WorkspaceChoice[],
@@ -50,7 +52,14 @@ export function resolveWorkspaceId(
   profileLastId: string | null,
 ): string | null {
   const isMember = (id: string | null): id is string => !!id && workspaces.some((w) => w.id === id);
+  const isOwned = (id: string | null): id is string =>
+    !!id && workspaces.some((w) => w.id === id && w.role === 'owner');
+
+  if (isOwned(storedId)) return storedId;
+  if (isOwned(profileLastId)) return profileLastId;
+  const firstOwned = workspaces.find((w) => w.role === 'owner');
+  if (firstOwned) return firstOwned.id;
   if (isMember(storedId)) return storedId;
   if (isMember(profileLastId)) return profileLastId;
-  return workspaces.find((w) => w.role === 'owner')?.id ?? workspaces[0]?.id ?? null;
+  return workspaces[0]?.id ?? null;
 }
