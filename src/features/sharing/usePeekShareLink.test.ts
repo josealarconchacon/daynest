@@ -18,10 +18,12 @@ function setup(token = 'tok-1') {
 beforeEach(() => rpc.mockClear());
 
 describe('usePeekShareLink', () => {
-  it('gives the workspace name for an active link', async () => {
-    answer = { data: [{ workspace_name: "Maya's workspace" }], error: null };
+  it('gives the category and who shared it for an active link', async () => {
+    answer = { data: [{ category_name: 'Home', owner_name: 'Maya Lopez' }], error: null };
     const hook = setup();
-    await waitFor(() => expect(hook.current.data).toBe("Maya's workspace"));
+    await waitFor(() =>
+      expect(hook.current.data).toEqual({ categoryName: 'Home', ownerName: 'Maya Lopez' }),
+    );
     expect(rpc).toHaveBeenCalledWith('peek_share_link', { p_token: 'tok-1' });
   });
 

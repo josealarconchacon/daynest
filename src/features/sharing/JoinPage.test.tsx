@@ -1,49 +1,41 @@
-import { useEffect } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextValue } from '@/app/providers/authContext';
+import type { SharedLinkInfo } from './usePeekShareLink';
 import { JoinPage } from './JoinPage';
 
-// ── Fakes ───────────────────────────────────────────────────────────────────
-let peek: { data?: string | null; isError: boolean; refetch: () => void };
+let peek: { data?: SharedLinkInfo | null; isError: boolean; refetch: () => void };
 vi.mock('./usePeekShareLink', () => ({ usePeekShareLink: () => peek }));
 
 let auth: Partial<AuthContextValue>;
 vi.mock('@/app/providers/authContext', () => ({ useAuth: () => auth }));
 
-const signInAnonymously = vi.fn();
 let joinAnswer: { data: unknown; error: unknown };
 const rpc = vi.fn(() => Promise.resolve(joinAnswer));
-let guestRow: { display_name: string } | null;
-const guestQuery = {
-  select: () => guestQuery,
-  eq: () => guestQuery,
-  maybeSingle: () => Promise.resolve({ data: guestRow, error: null }),
+const categoryQuery = {
+  select: () => categoryQuery,
+  eq: () => categoryQuery,
+  single: () => Promise.resolve({ data: { workspace_id: 'ws-maya' }, error: null }),
 };
-vi.mock('@/lib/supabase', () => ({
-  getSupabase: () => ({ auth: { signInAnonymously }, rpc, from: () => guestQuery }),
-}));
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ rpc, from: () => categoryQuery }) }));
 
-// The bot check passes at once with token 'cap-1'.
-vi.mock('./TurnstileWidget', () => ({
-  TurnstileWidget: ({ onToken }: { onToken: (t: string) => void }) => {
-    useEffect(() => onToken('cap-1'), [onToken]);
-    return null;
-  },
-}));
-
-function Workspace() {
-  return <p>Workspace {useParams().workspaceId}</p>;
+function CategoryScreen() {
+  const { workspaceId, categoryId } = useParams();
+  return (
+    <p>
+      Category {categoryId} in {workspaceId}
+    </p>
+  );
 }
 
 function setup() {
   const router = createMemoryRouter(
     [
       { path: '/join/:token', element: <JoinPage /> },
-      { path: '/w/:workspaceId', element: <Workspace /> },
+      { path: '/w/:workspaceId/c/:categoryId', element: <CategoryScreen /> },
       { path: '/revoked', element: <p>Revoked</p> },
     ],
     { initialEntries: ['/join/tok-1'] },
@@ -56,15 +48,18 @@ function setup() {
   return { router, user: userEvent.setup() };
 }
 
-const signedOut = { status: 'signedOut', user: null, isAnonymous: false, profile: null };
+const signedOut = { status: 'signedOut', isAnonymous: false } as Partial<AuthContextValue>;
+const signedIn = { status: 'signedIn', isAnonymous: false } as Partial<AuthContextValue>;
 
 beforeEach(() => {
-  peek = { data: "Maya's workspace", isError: false, refetch: vi.fn() };
-  auth = { ...signedOut, profileLoading: false } as Partial<AuthContextValue>;
-  signInAnonymously.mockReset().mockResolvedValue({ error: null });
+  peek = {
+    data: { categoryName: 'Home', ownerName: 'Maya Lopez' },
+    isError: false,
+    refetch: vi.fn(),
+  };
+  auth = signedOut;
   rpc.mockClear();
-  joinAnswer = { data: 'ws-maya', error: null };
-  guestRow = null;
+  joinAnswer = { data: 'c1', error: null };
 });
 
 describe('JoinPage', () => {
@@ -81,82 +76,49 @@ describe('JoinPage', () => {
     expect(peek.refetch).toHaveBeenCalled();
   });
 
-  it('a new guest: name, bot check, guest sign-in, join, into the workspace', async () => {
-    const { user, router } = setup();
-    await user.type(await screen.findByLabelText('Display name'), 'Gus');
-    await user.click(screen.getByRole('button', { name: 'Join' }));
-
-    expect(await screen.findByText('Workspace ws-maya')).toBeInTheDocument();
-    expect(signInAnonymously).toHaveBeenCalledWith({ options: { captchaToken: 'cap-1' } });
-    expect(rpc).toHaveBeenCalledWith('join_workspace', {
-      p_token: 'tok-1',
-      p_display_name: 'Gus',
-    });
-    // The token is gone from the address (and from Back).
-    expect(router.state.location.pathname).toBe('/w/ws-maya');
-    expect(router.state.historyAction).toBe('REPLACE');
-  });
-
-  it('a failed bot check or sign-in says "Please try again." and keeps the form', async () => {
-    signInAnonymously.mockResolvedValue({
-      error: { message: 'captcha protection: request disallowed' },
-    });
-    const { user } = setup();
-    await user.type(await screen.findByLabelText('Display name'), 'Gus');
-    await user.click(screen.getByRole('button', { name: 'Join' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.');
-    expect(screen.getByLabelText('Display name')).toHaveValue('Gus');
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('a link replaced between the check and the join goes to /revoked', async () => {
-    joinAnswer = { data: null, error: { code: 'P0002', message: 'link_invalid' } };
-    const { user } = setup();
-    await user.type(await screen.findByLabelText('Display name'), 'Gus');
-    await user.click(screen.getByRole('button', { name: 'Join' }));
-    expect(await screen.findByText('Revoked')).toBeInTheDocument();
-  });
-
-  it('someone signed in with an account joins straight away, with their name', async () => {
-    auth = {
-      status: 'signedIn',
-      user: { id: 'u-sam', email: 'sam@example.test' },
-      isAnonymous: false,
-      profile: { display_name: 'Sam Reed' },
-      profileLoading: false,
-    } as unknown as Partial<AuthContextValue>;
+  it('signed out: says who shared what, and offers Create account or Sign in, both back here', async () => {
     setup();
-    expect(await screen.findByText('Workspace ws-maya')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Display name')).toBeNull();
-    expect(signInAnonymously).not.toHaveBeenCalled();
-    expect(rpc).toHaveBeenCalledWith('join_workspace', {
-      p_token: 'tok-1',
-      p_display_name: 'Sam Reed',
-    });
-  });
-
-  it('a returning guest goes straight in under their earlier name', async () => {
-    auth = {
-      status: 'signedIn',
-      user: { id: 'u-gus' },
-      isAnonymous: true,
-      profile: null,
-      profileLoading: false,
-    } as unknown as Partial<AuthContextValue>;
-    guestRow = { display_name: 'Gus' };
-    setup();
-    expect(await screen.findByText('Workspace ws-maya')).toBeInTheDocument();
-    expect(rpc).toHaveBeenCalledWith('join_workspace', {
-      p_token: 'tok-1',
-      p_display_name: 'Gus',
-    });
-  });
-
-  it('links people with an account to sign in and come back here', async () => {
-    setup();
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    expect(
+      await screen.findByRole('heading', { name: 'Maya Lopez shared Home with you' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute(
+      'href',
+      '/signup?next=%2Fjoin%2Ftok-1',
+    );
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/signin?next=%2Fjoin%2Ftok-1',
     );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('a guest (anonymous) session also needs an account', async () => {
+    auth = { status: 'signedIn', isAnonymous: true } as Partial<AuthContextValue>;
+    setup();
+    expect(await screen.findByRole('link', { name: 'Create account' })).toBeInTheDocument();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('signed in: joins and opens the category in the owner’s workspace, replacing the URL', async () => {
+    auth = signedIn;
+    const { router } = setup();
+    expect(await screen.findByText('Category c1 in ws-maya')).toBeInTheDocument();
+    expect(rpc).toHaveBeenCalledWith('join_category', { p_token: 'tok-1' });
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('a link replaced just before joining goes to /revoked', async () => {
+    auth = signedIn;
+    joinAnswer = { data: null, error: { code: 'P0002', message: 'link_invalid' } };
+    setup();
+    expect(await screen.findByText('Revoked')).toBeInTheDocument();
+  });
+
+  it('a failed join offers Try again, which joins again', async () => {
+    auth = signedIn;
+    joinAnswer = { data: null, error: { message: 'boom' } };
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 });
