@@ -12,30 +12,32 @@ import { useShareLink } from './useShareLink';
 
 const COPIED_MS = 2000;
 
-/** The owner's Share window. Mounted content only while open. */
-export function ShareWorkspaceDialog({
+/** The owner's Share window for one category. Content is mounted only while open. */
+export function ShareCategoryDialog({
+  category,
   open,
   onOpenChange,
 }: {
+  category: { id: string; name: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { workspace } = useWorkspace();
   return (
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Share ${workspace.name}`}
-      description="Anyone with the link can view and edit tasks and categories here. They don't need an account."
+      title={`Share ${category.name}`}
+      description="People with the link sign in to see and edit this category's tasks. They won't see your other categories."
       maxWidth={560}
     >
-      {open ? <ShareBody workspaceId={workspace.id} /> : null}
+      {open ? <ShareBody categoryId={category.id} /> : null}
     </ResponsiveDialog>
   );
 }
 
-function ShareBody({ workspaceId }: { workspaceId: string }) {
-  const link = useShareLink(workspaceId);
+function ShareBody({ categoryId }: { categoryId: string }) {
+  const { workspace } = useWorkspace();
+  const link = useShareLink(categoryId);
   const switchLabelId = useId();
   const [confirmingReplace, setConfirmingReplace] = useState(false);
 
@@ -81,8 +83,8 @@ function ShareBody({ workspaceId }: { workspaceId: string }) {
 
           <p className="flex gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm text-warning-ink">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            Only share this link with people you trust. Anyone who has it can edit, until you
-            replace or turn off the link.
+            Only share this link with people you trust. Anyone who signs in with it can edit this
+            category&apos;s tasks, until you replace or turn off the link.
           </p>
 
           {confirmingReplace ? (
@@ -132,10 +134,11 @@ function ShareBody({ workspaceId }: { workspaceId: string }) {
           )}
         </>
       ) : (
-        <p className="text-sm text-text-2">Link sharing is off. Only you can see this workspace.</p>
+        <p className="text-sm text-text-2">Sharing is off. Only you can see this category.</p>
       )}
 
-      <MembersList workspaceId={workspaceId} linkUrl={link.url} />
+      {/* Lists the category's joiners from 5S-4; until then, the workspace's members. */}
+      <MembersList workspaceId={workspace.id} linkUrl={link.url} />
     </div>
   );
 }
