@@ -7,7 +7,13 @@ import { AppRedirect } from '@/features/session/AppRedirect';
 import type { MyWorkspace } from '@/features/workspace/useMyWorkspaces';
 import { WorkspaceProvider } from './WorkspaceProvider';
 
-let workspaces: { data?: MyWorkspace[]; isPending: boolean; isError: boolean; refetch: () => void };
+let workspaces: {
+  data?: MyWorkspace[];
+  isPending: boolean;
+  isSuccess: boolean;
+  isError: boolean;
+  refetch: () => void;
+};
 vi.mock('@/features/workspace/useMyWorkspaces', () => ({ useMyWorkspaces: () => workspaces }));
 
 let auth: { user: { id: string }; isAnonymous: boolean; profile: null; profileLoading: boolean };
@@ -15,6 +21,15 @@ vi.mock('./authContext', () => ({
   useAuth: () => auth,
   profileQueryKey: (id: string) => ['profile', id],
 }));
+// How many category memberships the user had in the workspace (0 = never joined one).
+let pastJoins = 0;
+const countQuery = {
+  select: () => countQuery,
+  eq: () => countQuery,
+  then: (resolve: (r: { count: number; error: null }) => void) =>
+    resolve({ count: pastJoins, error: null }),
+};
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ from: () => countQuery }) }));
 vi.mock('@/features/session/lastLocation', () => ({
   setLastView: vi.fn(),
   setLastWorkspaceId: vi.fn(),
@@ -79,8 +94,15 @@ const guest = () => ({
 const registered = () => ({ ...guest(), user: { id: 'u-sam' }, isAnonymous: false });
 
 beforeEach(() => {
-  workspaces = { data: [mayas], isPending: false, isError: false, refetch: vi.fn() };
+  workspaces = {
+    data: [mayas],
+    isPending: false,
+    isSuccess: true,
+    isError: false,
+    refetch: vi.fn(),
+  };
   auth = guest();
+  pastJoins = 0;
 });
 
 describe('WorkspaceProvider', () => {
@@ -100,6 +122,20 @@ describe('WorkspaceProvider', () => {
     workspaces.data = [];
     setup('/w/ws-maya');
     expect(await screen.findByText('Not found')).toBeInTheDocument();
+  });
+
+  it('someone a category was shared with gets in', () => {
+    auth = registered();
+    setup('/w/ws-maya');
+    expect(screen.getByText('Inside')).toBeInTheDocument();
+  });
+
+  it('someone whose shared link stopped working goes to /revoked', async () => {
+    auth = registered();
+    workspaces.data = []; // the workspace is hidden once the link is revoked
+    pastJoins = 1;
+    setup('/w/ws-maya');
+    expect(await screen.findByText('Revoked')).toBeInTheDocument();
   });
 
   it('a save refused for lack of access re-checks membership', async () => {
