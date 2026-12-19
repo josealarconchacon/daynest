@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, useSearchParams } from 'react-router';
 import { TaskViewPage } from '@/features/views/TaskViewPage';
+import { SharedWorkspaceBanner } from '@/features/workspace/SharedWorkspaceBanner';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { MobileNavigation } from './MobileNavigation';
 import { Sidebar } from './Sidebar';
@@ -38,6 +39,7 @@ export function AppLayout() {
     return (
       <div className="min-h-dvh bg-bg">
         <Topbar compact />
+        <SharedWorkspaceBanner />
         <main className="px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))]">{page}</main>
         <MobileNavigation />
       </div>
@@ -52,6 +54,8 @@ export function AppLayout() {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
+        {/* Only inside a workspace shared with you. */}
+        <SharedWorkspaceBanner />
         <main className="mx-auto w-full max-w-[1080px] px-6 py-6 lg:px-8 lg:py-8">{page}</main>
       </div>
     </div>

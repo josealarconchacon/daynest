@@ -6,6 +6,9 @@ import { AppLayout } from './AppLayout';
 vi.mock('./Sidebar', () => ({ Sidebar: () => null }));
 vi.mock('./Topbar', () => ({ Topbar: () => null }));
 vi.mock('./MobileNavigation', () => ({ MobileNavigation: () => null }));
+vi.mock('@/features/workspace/SharedWorkspaceBanner', () => ({
+  SharedWorkspaceBanner: () => <p>Shared banner</p>,
+}));
 vi.mock('@/lib/breakpoints', () => ({ useBreakpoint: () => 'desktop' }));
 vi.mock('@/features/views/TaskViewPage', () => ({
   TaskViewPage: ({ view }: { view: string }) => <p>view: {view}</p>,
@@ -40,5 +43,10 @@ describe('AppLayout search (§8.3.6)', () => {
   it('a blank search keeps the page', () => {
     setup('/w/ws1/all?q=%20%20');
     expect(screen.getByText('All tasks page')).toBeInTheDocument();
+  });
+
+  it('places the shared-workspace banner (it hides itself in your own workspace)', () => {
+    setup('/w/ws1/all');
+    expect(screen.getByText('Shared banner')).toBeInTheDocument();
   });
 });
