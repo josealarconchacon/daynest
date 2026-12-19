@@ -3,7 +3,6 @@ import { Check, Copy, Send, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, LoadError, Skeleton } from '@/components';
 import { ResponsiveDialog } from '@/components/ResponsiveDialog';
-import { useWorkspace } from '@/app/providers/workspaceContext';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
@@ -36,7 +35,6 @@ export function ShareCategoryDialog({
 }
 
 function ShareBody({ categoryId }: { categoryId: string }) {
-  const { workspace } = useWorkspace();
   const link = useShareLink(categoryId);
   const switchLabelId = useId();
   const [confirmingReplace, setConfirmingReplace] = useState(false);
@@ -137,8 +135,7 @@ function ShareBody({ categoryId }: { categoryId: string }) {
         <p className="text-sm text-text-2">Sharing is off. Only you can see this category.</p>
       )}
 
-      {/* Lists the category's joiners from 5S-4; until then, the workspace's members. */}
-      <MembersList workspaceId={workspace.id} linkUrl={link.url} />
+      <MembersList categoryId={categoryId} linkUrl={link.url} />
     </div>
   );
 }
