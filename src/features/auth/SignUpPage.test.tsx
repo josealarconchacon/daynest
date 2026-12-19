@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/app/providers/authContext';
 import { SignUpPage } from './SignUpPage';
 
-function renderSignUp(signUp: AuthContextValue['signUp']) {
+function renderSignUp(signUp: AuthContextValue['signUp'], path = '/signup') {
   const auth: AuthContextValue = {
     status: 'signedOut',
     session: null,
@@ -22,8 +22,10 @@ function renderSignUp(signUp: AuthContextValue['signUp']) {
     [
       { path: '/signup', element: <SignUpPage /> },
       { path: '/app', element: <p>App home</p> },
+      { path: '/join/:token', element: <p>Join page</p> },
+      { path: '/signin', element: <p>Sign in page</p> },
     ],
-    { initialEntries: ['/signup'] },
+    { initialEntries: [path] },
   );
   render(
     <AuthContext.Provider value={auth}>
@@ -81,5 +83,31 @@ describe('SignUpPage (§8.3.1)', () => {
     renderSignUp(signUp);
     await fill('Maya Lopez', 'maya@example.com', 'correct horse');
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+  });
+
+  it('returns to ?next= after creating the account (e.g. a share link)', async () => {
+    renderSignUp(
+      vi.fn().mockResolvedValue({ needsConfirmation: false }),
+      '/signup?next=%2Fjoin%2Ftok-1',
+    );
+    await fill('Sam Reed', 'sam@example.com', 'correct horse');
+    expect(await screen.findByText('Join page')).toBeInTheDocument();
+  });
+
+  it('ignores a ?next= that points off-site', async () => {
+    renderSignUp(
+      vi.fn().mockResolvedValue({ needsConfirmation: false }),
+      '/signup?next=%2F%2Fevil.example',
+    );
+    await fill('Sam Reed', 'sam@example.com', 'correct horse');
+    expect(await screen.findByText('App home')).toBeInTheDocument();
+  });
+
+  it('keeps ?next= on the Sign in link', () => {
+    renderSignUp(vi.fn(), '/signup?next=%2Fjoin%2Ftok-1');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/signin?next=%2Fjoin%2Ftok-1',
+    );
   });
 });

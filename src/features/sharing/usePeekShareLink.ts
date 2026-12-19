@@ -17,8 +17,7 @@ export function usePeekShareLink(token: string) {
     queryFn: async (): Promise<SharedLinkInfo | null> => {
       const { data, error } = await getSupabase().rpc('peek_share_link', { p_token: token });
       if (error) throw error;
-      // Migration 0010's shape; the generated types catch up in 5S-5b.
-      const row = (data as unknown as { category_name: string; owner_name: string }[])[0];
+      const row = data[0];
       return row ? { categoryName: row.category_name, ownerName: row.owner_name } : null;
     },
     // A link's state only changes when the owner acts; no need to refetch on focus.

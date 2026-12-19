@@ -1,18 +1,26 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button, FormError, Input } from '@/components';
 import { useAuth } from '@/app/providers/authContext';
 import { authErrorMessage } from '@/lib/errors';
 import { AuthCard, textLink } from './AuthCard';
+import { safeNextPath } from './safeNextPath';
 import { signUpSchema, validate, type FieldErrors } from './schema';
 
 type Values = { displayName: string; email: string; password: string };
 
-/**  Sign up. On success the DB trigger has already created the empty workspace. */
+/**
+ * Sign up. On success the DB trigger has already created the empty workspace.
+ * Returns to `?next=` afterwards (e.g. a share link), like sign-in.
+ */
 export function SignUpPage() {
   const { signUp } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get('next');
+  // Keeps `next` when switching to sign-in.
+  const signInTo = next ? `/signin?next=${encodeURIComponent(next)}` : '/signin';
   const [values, setValues] = useState<Values>({ displayName: '', email: '', password: '' });
   const [errors, setErrors] = useState<FieldErrors<Values>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,7 +48,7 @@ export function SignUpPage() {
         return;
       }
       toast('Welcome to Daynest. Your workspace is ready.');
-      navigate('/app', { replace: true });
+      navigate(safeNextPath(next), { replace: true });
     } catch (err) {
       setFormError(authErrorMessage('signUp', err));
       // Keep inputs except the password (§8.3.1).
@@ -54,7 +62,7 @@ export function SignUpPage() {
       <AuthCard
         title="Check your email"
         footer={
-          <Link to="/signin" className={textLink}>
+          <Link to={signInTo} className={textLink}>
             Back to sign in
           </Link>
         }
@@ -75,7 +83,7 @@ export function SignUpPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/signin" className={textLink}>
+          <Link to={signInTo} className={textLink}>
             Sign in
           </Link>
         </>

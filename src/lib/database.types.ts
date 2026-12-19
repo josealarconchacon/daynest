@@ -437,20 +437,15 @@ export type Database = {
       is_workspace_member: { Args: { ws: string }; Returns: boolean }
       is_workspace_owner: { Args: { ws: string }; Returns: boolean }
       join_category: { Args: { p_token: string }; Returns: string }
-      // Dropped by migration 0010; the join page moves to join_category in 5S-5.
-      join_workspace: {
-        Args: { p_display_name: string; p_token: string }
-        Returns: string
-      }
       member_display_name: {
         Args: { uid: string; ws: string }
         Returns: string
       }
-      // Now returns { category_name, owner_name } (migration 0010); updated with the join page in 5S-5.
       peek_share_link: {
         Args: { p_token: string }
         Returns: {
-          workspace_name: string
+          category_name: string
+          owner_name: string
         }[]
       }
       revoke_share_link: { Args: { p_category_id: string }; Returns: undefined }
