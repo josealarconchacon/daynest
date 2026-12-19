@@ -38,10 +38,10 @@ const task = {
   version: 3,
 } as Task;
 
-function setup() {
+function setup(isOwner = true) {
   const onClose = vi.fn();
   render(
-    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner: true }}>
+    <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner }}>
       <EditTaskDialog task={task} onClose={onClose} />
     </WorkspaceContext.Provider>,
   );
@@ -175,5 +175,23 @@ describe('EditTaskDialog (§8.3.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  describe('in a workspace shared with you', () => {
+    it('keeps the task in a shared category: no "No category", no New category', () => {
+      setup(false);
+      expect(screen.getByLabelText('Category')).toHaveValue('c1');
+      expect(screen.queryByRole('option', { name: 'No category' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New category' })).toBeNull();
+    });
+
+    it('still saves other changes', async () => {
+      mutateAsync.mockResolvedValue(undefined);
+      const { user } = setup(false);
+      await rename(user);
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ input: expect.objectContaining({ categoryId: 'c1' }) }),
+      );
+    });
   });
 });
