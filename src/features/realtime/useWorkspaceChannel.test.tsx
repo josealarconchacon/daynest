@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { categoriesKey } from '@/features/categories/useCategories';
+import { tasksKey } from '@/features/tasks/useTasks';
+import { channelTopics, useWorkspaceChannel } from './useWorkspaceChannel';
+
+type Handler = (message: { payload?: unknown }) => void;
+interface FakeChannel {
+  topic: string;
+  opts: unknown;
+  handler?: Handler;
+}
+let channels: FakeChannel[];
+const removeChannel = vi.fn();
+const setAuth = vi.fn(() => Promise.resolve());
+
+vi.mock('@/lib/supabase', () => ({
+  getSupabase: () => ({
+    realtime: { setAuth },
+    removeChannel,
+    channel: (topic: string, opts: unknown) => {
+      const ch: FakeChannel = { topic, opts };
+      channels.push(ch);
+      const api = {
+        on: (_type: string, _filter: unknown, handler: Handler) => {
+          ch.handler = handler;
+          return api;
+        },
+        subscribe: () => ch,
+      };
+      return api;
+    },
+  }),
+}));
+
+const task = (id: string, version: number, extra = {}) => ({
+  id,
+  version,
+  workspace_id: 'ws1',
+  title: id,
+  ...extra,
+});
+const cat = (id: string, position: number, version = 1) => ({
+  id,
+  version,
+  position,
+  workspace_id: 'ws1',
+  created_at: '2026-12-01T10:00:00Z',
+});
+
+let client: QueryClient;
+function setup(options: { isOwner: boolean; categoryIds?: string[] }) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(
+    (props: { isOwner: boolean; categoryIds: string[] }) =>
+      useWorkspaceChannel({ workspaceId: 'ws1', ...props }),
+    { wrapper, initialProps: { categoryIds: [], ...options } },
+  );
+}
+const send = (topic: string, payload: unknown) =>
+  act(() => channels.find((c) => c.topic === topic)?.handler?.({ payload }));
+
+beforeEach(() => {
+  channels = [];
+  removeChannel.mockClear();
+  setAuth.mockClear();
+  client = new QueryClient();
+});
+
+describe('channelTopics', () => {
+  it('the owner hears the whole workspace; a joiner only their shared categories', () => {
+    expect(channelTopics({ workspaceId: 'ws1', isOwner: true, categoryIds: ['c1'] })).toEqual([
+      'workspace:ws1',
+    ]);
+    expect(
+      channelTopics({ workspaceId: 'ws1', isOwner: false, categoryIds: ['c2', 'c1'] }),
+    ).toEqual(['category:c1', 'category:c2']);
+  });
+});
+
+describe('useWorkspaceChannel', () => {
+  it('joins private channels after setting the token, and leaves them on unmount', async () => {
+    const { unmount } = setup({ isOwner: false, categoryIds: ['c1', 'c2'] });
+    await waitFor(() => expect(channels).toHaveLength(2));
+    expect(setAuth).toHaveBeenCalled();
+    expect(channels.map((c) => c.topic)).toEqual(['category:c1', 'category:c2']);
+    expect(channels[0]?.opts).toEqual({ config: { private: true } });
+    unmount();
+    expect(removeChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('a joiner with no shared categories joins nothing', async () => {
+    setup({ isOwner: false });
+    await Promise.resolve();
+    expect(setAuth).not.toHaveBeenCalled();
+    expect(channels).toHaveLength(0);
+  });
+
+  it('merges task changes into the cached list', async () => {
+    client.setQueryData(tasksKey('ws1'), [task('a', 1), task('b', 1)]);
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+
+    send('workspace:ws1', { table: 'tasks', operation: 'INSERT', record: task('c', 1) });
+    send('workspace:ws1', {
+      table: 'tasks',
+      operation: 'UPDATE',
+      record: task('a', 2, { title: 'Renamed' }),
+    });
+    send('workspace:ws1', { table: 'tasks', operation: 'DELETE', old_record: task('b', 1) });
+
+    expect(client.getQueryData(tasksKey('ws1'))).toEqual([
+      task('a', 2, { title: 'Renamed' }),
+      task('c', 1),
+    ]);
+  });
+
+  it('keeps categories in display order', async () => {
+    client.setQueryData(categoriesKey('ws1'), [cat('c1', 1024), cat('c2', 2048)]);
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+
+    send('workspace:ws1', { table: 'categories', operation: 'UPDATE', record: cat('c2', 512, 2) });
+
+    expect(client.getQueryData(categoriesKey('ws1'))).toEqual([cat('c2', 512, 2), cat('c1', 1024)]);
+  });
+
+  it('leaves lists that are not loaded yet alone (the first load includes the change)', async () => {
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+    send('workspace:ws1', { table: 'tasks', operation: 'INSERT', record: task('c', 1) });
+    expect(client.getQueryData(tasksKey('ws1'))).toBeUndefined();
+  });
+
+  it('re-joins when the shared categories change, not on every render', async () => {
+    const { rerender } = setup({ isOwner: false, categoryIds: ['c1'] });
+    await waitFor(() => expect(channels).toHaveLength(1));
+
+    rerender({ isOwner: false, categoryIds: ['c1'] });
+    await Promise.resolve();
+    expect(channels).toHaveLength(1);
+
+    rerender({ isOwner: false, categoryIds: ['c1', 'c2'] });
+    await waitFor(() => expect(channels).toHaveLength(3));
+    expect(removeChannel).toHaveBeenCalledTimes(1);
+  });
+});
