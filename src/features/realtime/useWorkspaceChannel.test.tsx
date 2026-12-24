@@ -17,6 +17,10 @@ let channels: FakeChannel[];
 const removeChannel = vi.fn();
 const setAuth = vi.fn(() => Promise.resolve());
 
+const toast = vi.fn();
+vi.mock('sonner', () => ({ toast: (message: string) => toast(message) }));
+vi.mock('@/app/providers/authContext', () => ({ useAuth: () => ({ user: { id: 'u-me' } }) }));
+
 vi.mock('@/lib/supabase', () => ({
   getSupabase: () => ({
     realtime: { setAuth },
@@ -72,6 +76,7 @@ beforeEach(() => {
   channels = [];
   removeChannel.mockClear();
   setAuth.mockClear();
+  toast.mockClear();
   client = new QueryClient();
 });
 
@@ -184,5 +189,30 @@ describe('useWorkspaceChannel', () => {
     unmount();
     window.dispatchEvent(new Event('online'));
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('toasts changes made by others, not your own', async () => {
+    client.setQueryData(tasksKey('ws1'), []);
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+    const activity = (actor_id: string, action: string) => ({
+      table: 'workspace_activity',
+      operation: 'INSERT',
+      record: {
+        workspace_id: 'ws1',
+        actor_id,
+        actor_name: actor_id === 'u-me' ? 'Me' : 'Sam',
+        action,
+        entity_title: 'Buy milk',
+        metadata: {},
+      },
+    });
+
+    send('workspace:ws1', activity('u-sam', 'task_created'));
+    send('workspace:ws1', activity('u-me', 'task_completed'));
+    send('workspace:ws1', activity('u-sam', 'link_enabled')); // no toast for this action
+
+    expect(toast.mock.calls).toEqual([['Sam added "Buy milk"']]);
+    expect(client.getQueryData(tasksKey('ws1'))).toEqual([]); // activity isn't a task
   });
 });

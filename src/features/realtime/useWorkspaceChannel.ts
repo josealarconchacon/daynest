@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { toast } from 'sonner';
+import { useAuth } from '@/app/providers/authContext';
 import { sortCategories } from '@/features/categories/order';
 import { categoriesKey, type Category } from '@/features/categories/useCategories';
 import { tasksKey, type Task } from '@/features/tasks/useTasks';
 import { getSupabase } from '@/lib/supabase';
+import { activityMessage, createToastBatcher, parseActivity } from './collaboratorToasts';
 import { applyRowChange, parseLiveChange } from './liveChanges';
 
-/** Channel states that mean we were (or are) disconnected. */
 const DROPPED = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED']);
 
 interface ChannelOptions {
@@ -23,6 +25,7 @@ export function channelTopics({ workspaceId, isOwner, categoryIds }: ChannelOpti
 export function useWorkspaceChannel(options: ChannelOptions) {
   const queryClient = useQueryClient();
   const { workspaceId } = options;
+  const userId = useAuth().user?.id;
   const topicsKey = channelTopics(options).join(' ');
 
   useEffect(() => {
@@ -30,8 +33,17 @@ export function useWorkspaceChannel(options: ChannelOptions) {
     const supabase = getSupabase();
     let cancelled = false;
     const channels: ReturnType<typeof supabase.channel>[] = [];
+    const toasts = createToastBatcher((message) => toast(message));
 
     function handle(payload: unknown) {
+      // Someone else's change: a short toast (never for your own).
+      const activity = parseActivity(payload, workspaceId);
+      if (activity) {
+        const message = activity.actorId !== userId ? activityMessage(activity) : null;
+        if (message) toasts.push(message);
+        return;
+      }
+
       const live = parseLiveChange(payload, workspaceId);
       if (!live) return;
       if (live.table === 'tasks') {
@@ -82,8 +94,9 @@ export function useWorkspaceChannel(options: ChannelOptions) {
     window.addEventListener('online', resync);
     return () => {
       cancelled = true;
+      toasts.dispose();
       window.removeEventListener('online', resync);
       for (const channel of channels) void supabase.removeChannel(channel);
     };
-  }, [queryClient, workspaceId, topicsKey]);
+  }, [queryClient, workspaceId, topicsKey, userId]);
 }
