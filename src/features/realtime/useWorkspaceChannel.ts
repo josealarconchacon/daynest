@@ -6,6 +6,9 @@ import { tasksKey, type Task } from '@/features/tasks/useTasks';
 import { getSupabase } from '@/lib/supabase';
 import { applyRowChange, parseLiveChange } from './liveChanges';
 
+/** Channel states that mean we were (or are) disconnected. */
+const DROPPED = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED']);
+
 interface ChannelOptions {
   workspaceId: string;
   isOwner: boolean;
@@ -46,22 +49,40 @@ export function useWorkspaceChannel(options: ChannelOptions) {
       }
     }
 
+    // Changes may have been missed while disconnected: load everything again.
+    function resync() {
+      if (cancelled) return;
+      void queryClient.invalidateQueries({ queryKey: tasksKey(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: categoriesKey(workspaceId) });
+    }
+
     // Private channels need the user's token before joining.
     void supabase.realtime.setAuth().then(() => {
       if (cancelled) return;
       for (const topic of topicsKey.split(' ')) {
+        let dropped = false;
         const channel = supabase
           .channel(topic, { config: { private: true } })
           .on('broadcast', { event: '*' }, (message: { payload?: unknown }) =>
             handle(message.payload),
           )
-          .subscribe();
+          .subscribe((status: string) => {
+            if (status === 'SUBSCRIBED') {
+              // Back after a drop (not the first join).
+              if (dropped) resync();
+              dropped = false;
+            } else if (DROPPED.has(status)) {
+              dropped = true;
+            }
+          });
         channels.push(channel);
       }
     });
 
+    window.addEventListener('online', resync);
     return () => {
       cancelled = true;
+      window.removeEventListener('online', resync);
       for (const channel of channels) void supabase.removeChannel(channel);
     };
   }, [queryClient, workspaceId, topicsKey]);
