@@ -11,6 +11,7 @@ interface FakeChannel {
   topic: string;
   opts: unknown;
   handler?: Handler;
+  status?: (status: string) => void;
 }
 let channels: FakeChannel[];
 const removeChannel = vi.fn();
@@ -28,7 +29,10 @@ vi.mock('@/lib/supabase', () => ({
           ch.handler = handler;
           return api;
         },
-        subscribe: () => ch,
+        subscribe: (onStatus: (status: string) => void) => {
+          ch.status = onStatus;
+          return ch;
+        },
       };
       return api;
     },
@@ -147,5 +151,38 @@ describe('useWorkspaceChannel', () => {
     rerender({ isOwner: false, categoryIds: ['c1', 'c2'] });
     await waitFor(() => expect(channels).toHaveLength(3));
     expect(removeChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads tasks and categories when a dropped channel reconnects', async () => {
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+    const status = (s: string) => act(() => channels[0]?.status?.(s));
+
+    status('SUBSCRIBED');
+    expect(invalidate).not.toHaveBeenCalled(); // the first join needs no reload
+
+    status('CHANNEL_ERROR');
+    status('SUBSCRIBED');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: tasksKey('ws1') });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: categoriesKey('ws1') });
+
+    invalidate.mockClear();
+    status('SUBSCRIBED'); // still connected: nothing to catch up on
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reloads when the browser comes back online, until the workspace closes', async () => {
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { unmount } = setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: tasksKey('ws1') });
+
+    invalidate.mockClear();
+    unmount();
+    window.dispatchEvent(new Event('online'));
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

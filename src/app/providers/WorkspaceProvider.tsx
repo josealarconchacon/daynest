@@ -3,11 +3,13 @@ import { Navigate, useLocation, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from '@/lib/supabase';
 import { useMyWorkspaces } from '@/features/workspace/useMyWorkspaces';
+import { useCategories } from '@/features/categories/useCategories';
+import { useWorkspaceChannel } from '@/features/realtime/useWorkspaceChannel';
 import { setLastView, setLastWorkspaceId } from '@/features/session/lastLocation';
 import { LoadError } from '@/components';
 import { AppShellSkeleton } from '../AppShellSkeleton';
 import { profileQueryKey, useAuth } from './authContext';
-import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext';
+import { WorkspaceContext, useWorkspace, type WorkspaceContextValue } from './workspaceContext';
 
 /**
  * Validates access to `:workspaceId`: your own workspace, or one where a category was
@@ -91,5 +93,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (hadSharedAccess.isPending) return <AppShellSkeleton />;
     return <Navigate to={hadSharedAccess.data ? '/revoked' : '/404'} replace />;
   }
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return (
+    <WorkspaceContext.Provider value={value}>
+      <LiveSync />
+      {children}
+    </WorkspaceContext.Provider>
+  );
+}
+
+/** Live updates for the open workspace. A joiner listens to each category shared with them. */
+function LiveSync() {
+  const { workspace, isOwner } = useWorkspace();
+  const categories = useCategories(workspace.id);
+  const categoryIds = useMemo(() => categories.data?.map((c) => c.id) ?? [], [categories.data]);
+  useWorkspaceChannel({ workspaceId: workspace.id, isOwner, categoryIds });
+  return null;
 }

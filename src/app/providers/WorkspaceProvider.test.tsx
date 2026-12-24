@@ -29,6 +29,15 @@ const countQuery = {
   then: (resolve: (r: { count: number; error: null }) => void) =>
     resolve({ count: pastJoins, error: null }),
 };
+// Live updates: record what the provider asks for.
+const useWorkspaceChannel = vi.fn();
+vi.mock('@/features/realtime/useWorkspaceChannel', () => ({
+  useWorkspaceChannel: (opts: unknown) => useWorkspaceChannel(opts),
+}));
+let sharedCategories: { id: string }[] = [];
+vi.mock('@/features/categories/useCategories', () => ({
+  useCategories: () => ({ data: sharedCategories }),
+}));
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ from: () => countQuery }) }));
 vi.mock('@/features/session/lastLocation', () => ({
   setLastView: vi.fn(),
@@ -103,6 +112,8 @@ beforeEach(() => {
   };
   auth = guest();
   pastJoins = 0;
+  sharedCategories = [];
+  useWorkspaceChannel.mockClear();
 });
 
 describe('WorkspaceProvider', () => {
@@ -136,6 +147,25 @@ describe('WorkspaceProvider', () => {
     pastJoins = 1;
     setup('/w/ws-maya');
     expect(await screen.findByText('Revoked')).toBeInTheDocument();
+  });
+
+  it('turns on live updates for the open workspace and its shared categories', () => {
+    auth = registered();
+    sharedCategories = [{ id: 'c-home' }];
+    setup('/w/ws-maya');
+    expect(useWorkspaceChannel).toHaveBeenLastCalledWith({
+      workspaceId: 'ws-maya',
+      isOwner: false,
+      categoryIds: ['c-home'],
+    });
+  });
+
+  it('no live updates while access is being checked or refused', async () => {
+    auth = registered();
+    workspaces.data = [];
+    setup('/w/ws-maya');
+    await screen.findByText('Not found');
+    expect(useWorkspaceChannel).not.toHaveBeenCalled();
   });
 
   it('a save refused for lack of access re-checks membership', async () => {
