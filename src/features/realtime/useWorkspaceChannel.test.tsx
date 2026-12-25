@@ -6,7 +6,7 @@ import { categoriesKey } from '@/features/categories/useCategories';
 import { tasksKey } from '@/features/tasks/useTasks';
 import { channelTopics, useWorkspaceChannel } from './useWorkspaceChannel';
 
-type Handler = (message: { payload?: unknown }) => void;
+type Handler = (message: { event?: string; payload?: unknown }) => void;
 interface FakeChannel {
   topic: string;
   opts: unknown;
@@ -71,6 +71,12 @@ function setup(options: { isOwner: boolean; categoryIds?: string[] }) {
 }
 const send = (topic: string, payload: unknown) =>
   act(() => channels.find((c) => c.topic === topic)?.handler?.({ payload }));
+const revoked = (topic: string, categoryId: string) =>
+  act(() =>
+    channels
+      .find((c) => c.topic === topic)
+      ?.handler?.({ event: 'access_revoked', payload: { category_id: categoryId } }),
+  );
 
 beforeEach(() => {
   channels = [];
@@ -214,5 +220,49 @@ describe('useWorkspaceChannel', () => {
 
     expect(toast.mock.calls).toEqual([['Sam added "Buy milk"']]);
     expect(client.getQueryData(tasksKey('ws1'))).toEqual([]); // activity isn't a task
+  });
+
+  describe('when a shared link is turned off (access_revoked)', () => {
+    beforeEach(() => {
+      client.setQueryData(categoriesKey('ws1'), [
+        { ...cat('c1', 1024), name: 'Home' },
+        { ...cat('c2', 2048), name: 'Garden' },
+      ]);
+      client.setQueryData(tasksKey('ws1'), [
+        task('a', 1, { category_id: 'c1' }),
+        task('b', 1, { category_id: 'c2' }),
+      ]);
+    });
+
+    it('removes the category and its tasks, says so, and re-checks the workspace list', async () => {
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      setup({ isOwner: false, categoryIds: ['c1', 'c2'] });
+      await waitFor(() => expect(channels).toHaveLength(2));
+
+      revoked('category:c1', 'c1');
+
+      expect(client.getQueryData(categoriesKey('ws1'))).toEqual([
+        { ...cat('c2', 2048), name: 'Garden' },
+      ]);
+      expect(client.getQueryData(tasksKey('ws1'))).toEqual([task('b', 1, { category_id: 'c2' })]);
+      expect(toast).toHaveBeenCalledWith('You no longer have access to "Home".');
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workspaces', 'mine', 'u-me'] });
+    });
+
+    it('the owner ignores it (she still has access)', async () => {
+      setup({ isOwner: true });
+      await waitFor(() => expect(channels).toHaveLength(1));
+      revoked('workspace:ws1', 'c1');
+      expect(client.getQueryData(categoriesKey('ws1'))).toHaveLength(2);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('a joiner also re-checks the workspace list after reconnecting', async () => {
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      setup({ isOwner: false, categoryIds: ['c1'] });
+      await waitFor(() => expect(channels).toHaveLength(1));
+      act(() => window.dispatchEvent(new Event('online')));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workspaces', 'mine', 'u-me'] });
+    });
   });
 });
