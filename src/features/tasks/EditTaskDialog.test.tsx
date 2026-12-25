@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -24,6 +24,10 @@ vi.mock('@/features/categories/useCategories', () => ({
   useCategories: () => ({ data: categories }),
   useCreateCategory: () => ({ mutateAsync: createCategory }),
 }));
+// The live task list (the cache that realtime keeps up to date).
+let liveTasks: Task[] | undefined;
+vi.mock('./useTasks', () => ({ useTasks: () => ({ data: liveTasks }) }));
+vi.mock('@/app/providers/authContext', () => ({ useAuth: () => ({ user: { id: 'u-me' } }) }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const task = {
@@ -40,12 +44,18 @@ const task = {
 
 function setup(isOwner = true) {
   const onClose = vi.fn();
-  render(
+  const ui = () => (
     <WorkspaceContext.Provider value={{ workspace: { id: 'ws1' } as MyWorkspace, isOwner }}>
       <EditTaskDialog task={task} onClose={onClose} />
-    </WorkspaceContext.Provider>,
+    </WorkspaceContext.Provider>
   );
-  return { onClose, user: userEvent.setup() };
+  const { rerender } = render(ui());
+  /** A live update to the cached list, then a re-render (as the query would cause). */
+  const liveUpdate = (next: Task[]) => {
+    liveTasks = next;
+    act(() => rerender(ui()));
+  };
+  return { onClose, user: userEvent.setup(), liveUpdate };
 }
 
 /** Changes the title and saves. */
@@ -60,6 +70,7 @@ beforeEach(() => {
   deleteMutate.mockReset();
   createCategory.mockReset();
   categories.splice(1); // keep only Home
+  liveTasks = [task];
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -192,6 +203,47 @@ describe('EditTaskDialog (§8.3.4)', () => {
       expect(mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ input: expect.objectContaining({ categoryId: 'c1' }) }),
       );
+    });
+  });
+
+  describe('while open, the task changes for someone else (§8.3.12)', () => {
+    it('says someone else changed it, and keeps what was typed', async () => {
+      const { user, liveUpdate } = setup();
+      await user.clear(screen.getByLabelText('Title'));
+      await user.type(screen.getByLabelText('Title'), 'Mine');
+
+      liveUpdate([{ ...task, title: 'Theirs', version: 4, updated_by: 'u-sam' }]);
+
+      expect(screen.getByRole('status')).toHaveTextContent('Someone else just changed this task.');
+      expect(screen.getByLabelText('Title')).toHaveValue('Mine');
+    });
+
+    it('Show their changes loads their version into the form', async () => {
+      const { user, liveUpdate } = setup();
+      liveUpdate([{ ...task, title: 'Theirs', version: 4, updated_by: 'u-sam' }]);
+      await user.click(screen.getByRole('button', { name: 'Show their changes' }));
+      expect(screen.getByLabelText('Title')).toHaveValue('Theirs');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('no note for your own change (e.g. from another tab)', () => {
+      const { liveUpdate } = setup();
+      liveUpdate([{ ...task, version: 4, updated_by: 'u-me' }]);
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('closes with a message when someone else deletes it', () => {
+      const { onClose, liveUpdate } = setup();
+      liveUpdate([]);
+      expect(toast.error).toHaveBeenCalledWith('Someone else deleted this task.');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('your own Delete shows no such message', async () => {
+      const { user, liveUpdate } = setup();
+      await user.click(screen.getByRole('button', { name: 'Delete task' }));
+      liveUpdate([]);
+      expect(toast.error).not.toHaveBeenCalled();
     });
   });
 });
