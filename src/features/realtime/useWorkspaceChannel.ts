@@ -5,6 +5,7 @@ import { useAuth } from '@/app/providers/authContext';
 import { sortCategories } from '@/features/categories/order';
 import { categoriesKey, type Category } from '@/features/categories/useCategories';
 import { tasksKey, type Task } from '@/features/tasks/useTasks';
+import { myWorkspacesKey } from '@/features/workspace/useMyWorkspaces';
 import { getSupabase } from '@/lib/supabase';
 import { activityMessage, createToastBatcher, parseActivity } from './collaboratorToasts';
 import { applyRowChange, parseLiveChange } from './liveChanges';
@@ -24,7 +25,7 @@ export function channelTopics({ workspaceId, isOwner, categoryIds }: ChannelOpti
 
 export function useWorkspaceChannel(options: ChannelOptions) {
   const queryClient = useQueryClient();
-  const { workspaceId } = options;
+  const { workspaceId, isOwner } = options;
   const userId = useAuth().user?.id;
   const topicsKey = channelTopics(options).join(' ');
 
@@ -35,8 +36,31 @@ export function useWorkspaceChannel(options: ChannelOptions) {
     const channels: ReturnType<typeof supabase.channel>[] = [];
     const toasts = createToastBatcher((message) => toast(message));
 
-    function handle(payload: unknown) {
-      // Someone else's change: a short toast (never for your own).
+    function revoke(categoryId: string) {
+      const name = queryClient
+        .getQueryData<Category[]>(categoriesKey(workspaceId))
+        ?.find((c) => c.id === categoryId)?.name;
+      queryClient.setQueryData<Category[]>(categoriesKey(workspaceId), (old) =>
+        old?.filter((c) => c.id !== categoryId),
+      );
+      queryClient.setQueryData<Task[]>(tasksKey(workspaceId), (old) =>
+        old?.filter((t) => t.category_id !== categoryId),
+      );
+      if (userId) void queryClient.invalidateQueries({ queryKey: myWorkspacesKey(userId) });
+      toast(
+        name
+          ? `You no longer have access to "${name}".`
+          : 'You no longer have access to a category.',
+      );
+    }
+
+    function handle(event: string | undefined, payload: unknown) {
+      if (event === 'access_revoked') {
+        const id = (payload as { category_id?: unknown } | null)?.category_id;
+        if (!isOwner && typeof id === 'string') revoke(id);
+        return;
+      }
+
       const activity = parseActivity(payload, workspaceId);
       if (activity) {
         const message = activity.actorId !== userId ? activityMessage(activity) : null;
@@ -61,26 +85,26 @@ export function useWorkspaceChannel(options: ChannelOptions) {
       }
     }
 
-    // Changes may have been missed while disconnected: load everything again.
     function resync() {
       if (cancelled) return;
       void queryClient.invalidateQueries({ queryKey: tasksKey(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: categoriesKey(workspaceId) });
+      // A link may have been turned off while we were away.
+      if (!isOwner && userId)
+        void queryClient.invalidateQueries({ queryKey: myWorkspacesKey(userId) });
     }
 
-    // Private channels need the user's token before joining.
     void supabase.realtime.setAuth().then(() => {
       if (cancelled) return;
       for (const topic of topicsKey.split(' ')) {
         let dropped = false;
         const channel = supabase
           .channel(topic, { config: { private: true } })
-          .on('broadcast', { event: '*' }, (message: { payload?: unknown }) =>
-            handle(message.payload),
+          .on('broadcast', { event: '*' }, (message: { event?: string; payload?: unknown }) =>
+            handle(message.event, message.payload),
           )
           .subscribe((status: string) => {
             if (status === 'SUBSCRIBED') {
-              // Back after a drop (not the first join).
               if (dropped) resync();
               dropped = false;
             } else if (DROPPED.has(status)) {
@@ -98,5 +122,5 @@ export function useWorkspaceChannel(options: ChannelOptions) {
       window.removeEventListener('online', resync);
       for (const channel of channels) void supabase.removeChannel(channel);
     };
-  }, [queryClient, workspaceId, topicsKey, userId]);
+  }, [queryClient, workspaceId, isOwner, topicsKey, userId]);
 }
