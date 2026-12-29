@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { activityKey } from '@/features/activity/useActivity';
 import { categoriesKey } from '@/features/categories/useCategories';
 import { tasksKey } from '@/features/tasks/useTasks';
 import { channelTopics, useWorkspaceChannel } from './useWorkspaceChannel';
@@ -220,6 +221,28 @@ describe('useWorkspaceChannel', () => {
 
     expect(toast.mock.calls).toEqual([['Sam added "Buy milk"']]);
     expect(client.getQueryData(tasksKey('ws1'))).toEqual([]); // activity isn't a task
+  });
+
+  it('adds new activity, yours included, to the loaded Activity list', async () => {
+    client.setQueryData(activityKey('ws1'), { pages: [[]], pageParams: [null] });
+    setup({ isOwner: true });
+    await waitFor(() => expect(channels).toHaveLength(1));
+    const record = {
+      id: 7,
+      workspace_id: 'ws1',
+      actor_id: 'u-me',
+      actor_name: 'Me',
+      action: 'task_created',
+      entity_title: 'Buy milk',
+      metadata: {},
+      created_at: '2026-12-28T10:00:00Z',
+    };
+    send('workspace:ws1', { table: 'workspace_activity', operation: 'INSERT', record });
+    expect(client.getQueryData(activityKey('ws1'))).toEqual({
+      pages: [[record]],
+      pageParams: [null],
+    });
+    expect(toast).not.toHaveBeenCalled();
   });
 
   describe('when a shared link is turned off (access_revoked)', () => {

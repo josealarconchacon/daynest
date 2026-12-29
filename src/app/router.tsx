@@ -11,7 +11,7 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { AppRedirect } from '@/features/session/AppRedirect';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { EmptyViewPage } from '@/features/views/EmptyViewPage';
+import { ActivityPage } from '@/features/activity/ActivityPage';
 import { TaskViewPage } from '@/features/views/TaskViewPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { LandingPage } from '@/features/landing/LandingPage';
@@ -67,7 +67,7 @@ export const router = createBrowserRouter([
               { path: 'categories', element: <ManageCategoriesPage /> },
               { path: 'c/:categoryId', element: <CategoryPage /> },
               { path: 'calendar', element: <CalendarPage /> },
-              { path: 'activity', element: <EmptyViewPage view="activity" /> },
+              { path: 'activity', element: <ActivityPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: '*', element: <Navigate to="/404" replace /> },
             ],

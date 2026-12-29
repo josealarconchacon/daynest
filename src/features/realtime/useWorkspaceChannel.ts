@@ -2,6 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/authContext';
+import {
+  activityKey,
+  addActivity,
+  parseActivityRow,
+  type ActivityPages,
+} from '@/features/activity/useActivity';
 import { sortCategories } from '@/features/categories/order';
 import { categoriesKey, type Category } from '@/features/categories/useCategories';
 import { tasksKey, type Task } from '@/features/tasks/useTasks';
@@ -63,6 +69,11 @@ export function useWorkspaceChannel(options: ChannelOptions) {
 
       const activity = parseActivity(payload, workspaceId);
       if (activity) {
+        const row = parseActivityRow(payload, workspaceId);
+        if (row)
+          queryClient.setQueryData<ActivityPages>(activityKey(workspaceId), (old) =>
+            addActivity(old, row),
+          );
         const message = activity.actorId !== userId ? activityMessage(activity) : null;
         if (message) toasts.push(message);
         return;
@@ -89,6 +100,7 @@ export function useWorkspaceChannel(options: ChannelOptions) {
       if (cancelled) return;
       void queryClient.invalidateQueries({ queryKey: tasksKey(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: categoriesKey(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: activityKey(workspaceId) });
       // A link may have been turned off while we were away.
       if (!isOwner && userId)
         void queryClient.invalidateQueries({ queryKey: myWorkspacesKey(userId) });

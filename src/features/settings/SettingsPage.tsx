@@ -83,6 +83,12 @@ export function SettingsPage() {
         <p className="mt-3 text-sm text-muted">
           {isOwner ? 'You own this workspace.' : 'You joined this workspace through a shared link.'}
         </p>
+        {/* Phones have no sidebar: Activity is reached from here. */}
+        {isOwner ? (
+          <Link to={`/w/${workspace.id}/activity`} className={`${textLink} mt-3 inline-block`}>
+            View activity
+          </Link>
+        ) : null}
       </section>
 
       <div>
