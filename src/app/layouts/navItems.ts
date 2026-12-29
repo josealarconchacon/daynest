@@ -1,4 +1,5 @@
 import {
+  Activity,
   CalendarClock,
   CalendarDays,
   CircleAlert,
@@ -15,9 +16,9 @@ export interface NavItem {
   /** Path relative to /w/:workspaceId ('' = dashboard). */
   to: string;
   icon: LucideIcon;
+  /** Hidden in a workspace shared with you. */
+  ownerOnly?: boolean;
 }
-
-// Activity comes back here when it is built (its route already exists).
 
 /** Desktop sidebar order */
 export const sidebarNav: NavItem[] = [
@@ -28,12 +29,18 @@ export const sidebarNav: NavItem[] = [
   { label: 'Completed', to: 'completed', icon: CircleCheck },
   { label: 'All tasks', to: 'all', icon: ListTodo },
   { label: 'Calendar', to: 'calendar', icon: CalendarDays },
+  { label: 'Activity', to: 'activity', icon: Activity, ownerOnly: true },
   { label: 'Manage categories', to: 'categories', icon: Tags },
 ];
 
 /** Mobile bottom tabs: Home, Tasks, Categories. */
 export const mobileTabs: (NavItem & { matches: string[] })[] = [
-  { label: 'Home', to: '', icon: LayoutDashboard, matches: ['', 'calendar', 'settings'] },
+  {
+    label: 'Home',
+    to: '',
+    icon: LayoutDashboard,
+    matches: ['', 'calendar', 'activity', 'settings'],
+  },
   {
     label: 'Tasks',
     to: 'today',
