@@ -22,11 +22,12 @@ const navLink =
 const sectionLabel = 'px-2.5 text-xs font-semibold tracking-[0.06em] text-muted uppercase';
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () => void }) {
-  const { workspace } = useWorkspace();
+  const { workspace, isOwner } = useWorkspace();
   const { profile } = useAuth();
   const { data = [] } = useMyWorkspaces();
   const base = `/w/${workspace.id}`;
   const shared = data.filter((w) => w.role !== 'owner');
+  const navItems = sidebarNav.filter((item) => isOwner || !item.ownerOnly);
   const myName = profile?.display_name ?? workspace.displayName;
 
   return (
@@ -72,7 +73,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
         <ul className="flex flex-col gap-0.5">
-          {sidebarNav.map(({ label, to, icon: Icon }) => (
+          {navItems.map(({ label, to, icon: Icon }) => (
             <li key={label}>
               <NavLink
                 to={to ? `${base}/${to}` : base}
