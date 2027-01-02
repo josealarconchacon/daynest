@@ -45,6 +45,13 @@ describe('AppLayout search (§8.3.6)', () => {
     expect(screen.getByText('All tasks page')).toBeInTheDocument();
   });
 
+  it('places the offline banner', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    setup('/w/ws1/all');
+    expect(screen.getByText(/You're offline/)).toBeInTheDocument();
+    onLine.mockRestore();
+  });
+
   it('places the shared-workspace banner (it hides itself in your own workspace)', () => {
     setup('/w/ws1/all');
     expect(screen.getByText('Shared banner')).toBeInTheDocument();
